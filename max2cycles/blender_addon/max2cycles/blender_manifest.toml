@@ -1,0 +1,17 @@
+schema_version = "1.0.0"
+
+id = "max2cycles"
+version = "1.0.0"
+name = "Max2Cycles (V-Ray / Corona -> Cycles)"
+tagline = "3ds Max V-Ray / Corona scenes to Cycles with materials, textures, lights and cameras"
+maintainer = "Max2Cycles"
+type = "add-on"
+
+blender_version_min = "4.2.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+
+tags = ["Import-Export", "Material"]
+
+[permissions]
+files = "Import package files, textures and write the conversion report"
