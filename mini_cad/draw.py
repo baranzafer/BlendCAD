@@ -80,12 +80,14 @@ from .draw_shapes import PICK_HELP, SHAPE_NAMES, STEPS, ShapeMixin
 from .draw_dims import DimMixin
 from .draw_text import TextMixin
 from .draw_skcons import SketchConsMixin
+from .draw_snapctl import SnapCtlMixin
+from .draw_select import SelectMixin
 from .draw_common import CLICK_SHAPES, MODIFY_TOOLS, PICK_TOOLS, TOOL_CYCLES, XFORM_TOOLS
 
 
 class MINICAD_OT_draw(SnapMixin, PlaneMixin, SketchMixin, EditMixin, ConstraintUIMixin, RenderMixin,
                       ModifyMixin, TransformMixin, ShapeMixin, DimMixin, TextMixin,
-                      SketchConsMixin, bpy.types.Operator):
+                      SketchConsMixin, SnapCtlMixin, SelectMixin, bpy.types.Operator):
     bl_idname = "minicad.draw"
 
     bl_label = "Tel Kafes Çiz"
@@ -153,6 +155,8 @@ class MINICAD_OT_draw(SnapMixin, PlaneMixin, SketchMixin, EditMixin, ConstraintU
         self.snap_on = True
         sc = context.scene
         self.grid_on = bool(getattr(sc, "minicad_grid_snap", True))
+        self._snapctl_init(sc)           # yakalama türleri ve yakalama çubuğu (draw_snapctl)
+        self._sel_init()                 # Seç aracında çoklu nokta seçimi (draw_select)
         self.locked = None
         self.hover_plane = None
         self.gmenu = None
@@ -252,9 +256,15 @@ class MINICAD_OT_draw(SnapMixin, PlaneMixin, SketchMixin, EditMixin, ConstraintU
                 pass
             return
         if self.tool == "SELECT":
-            txt = ("Seç / duraklat  |  Blender normal çalışır (seçim, G/R/S, edit mod)  |  "
-                   "Kısıt simgesine sağ tık: dondur / sil  |  Q: son çizim aracına dön"
-                   "  |  Esc: çizimi kapat")
+            if self.sketch:
+                txt = ("Seç  |  Taslak noktası: tık seç · Shift+tık ekle / çıkar · boşlukta "
+                       "sürükle: kutu (Shift ekle, Ctrl çıkar)  |  Sürükle: seçilenleri taşı  |  "
+                       "Sağ tık: birleştir  |  Boşluğa tık: Blender seçimi  |  "
+                       "Q: son çizim aracına dön  |  Esc: seçimi bırak / çizimi kapat")
+            else:
+                txt = ("Seç / duraklat  |  Blender normal çalışır (seçim, G/R/S, edit mod)  |  "
+                       "Kısıt simgesine sağ tık: dondur / sil  |  Q: son çizim aracına dön"
+                       "  |  Esc: çizimi kapat")
             if self.msg:
                 txt = f"{self.msg}   —   {txt}"
             try:
@@ -273,7 +283,8 @@ class MINICAD_OT_draw(SnapMixin, PlaneMixin, SketchMixin, EditMixin, ConstraintU
                    "bitir  |  Yaz: ölçü, Tab: sonraki alan  |  W/L/A/E/M/O/R/S/K/P: araç  |  B: kırp  |  Q: önceki "
                    "araç  |  C: kapat  "
                    "|  F: yüzey  |  Ctrl+Z / Ctrl+Shift+Z: taslakta geri al / yinele  |  Shift+Q: düzlem seç  |  U: geçici zemin  |  X/Y/Z/V: düzlem  |  I: ızgara "
-                   f"{'açık' if self.grid_on else 'kapalı'}  |  Shift: 15°  |  Ctrl: yakalama "
+                   f"{'açık' if self.grid_on else 'kapalı'}  |  F5 nokta · F6 kenar · F7 kılavuz · "
+                   "F8 tüm yakalama  |  Shift: 15°  |  Ctrl: yakalama "
                    "yok  |  Esc: duraklat")
         if self.msg:
             txt = f"{self.msg}   —   {txt}"
@@ -301,12 +312,16 @@ class MINICAD_OT_draw(SnapMixin, PlaneMixin, SketchMixin, EditMixin, ConstraintU
             self.cursor = None
             self.info = None
             self.snap_kind = None
+        if tool != "SELECT":
+            self.msel, self.sbox, self.smenu = [], None, None
         self.tool = tool
         self.c_refs, self.c_hover = [], None
         self.typed, self.field = ["", ""], 0
         msg = ""
         if tool == "SELECT":
-            msg = "Duraklatıldı: tıklamalar Blender'a gidiyor · çizmek için pencereden araç seç"
+            msg = ("Seç: taslak noktalarını tıkla / kutuyla seç, sürükle, sağ tık: birleştir"
+                   if self.sketch else
+                   "Duraklatıldı: tıklamalar Blender'a gidiyor · çizmek için pencereden araç seç")
         if tool in XFORM_TOOLS:
             msg = self._xf_begin(context, tool, keep=self.prev_tool in XFORM_TOOLS)
             if not self.sketch:
@@ -474,11 +489,18 @@ class MINICAD_OT_draw(SnapMixin, PlaneMixin, SketchMixin, EditMixin, ConstraintU
             r = self._c_event(context, event, mx, my, press)     # ölçü değeri yazılıyor
             if r is not None:
                 return r
+        if press and getattr(self, "txt", None) is None and self._snap_key(context, event):
+            return {"RUNNING_MODAL"}               # F5–F8 (sürüklerken I): yakalama türleri
+        if event.type == "ESC" and press and (self.smenu is not None or self.sbox is not None):
+            self.smenu = self.sbox = None              # birleştir menüsü / kutu: Esc kapatır
+            self.area.tag_redraw()
+            return {"RUNNING_MODAL"}
         if event.type == "ESC" and press and self.sk_drag is not None:
             self._drag_cancel()
             return {"RUNNING_MODAL"}
-        if event.type == "ESC" and press and self.sk_sel is not None:
+        if event.type == "ESC" and press and (self.sk_sel is not None or self.msel):
             self.sk_sel = None
+            self.msel = []
             self.area.tag_redraw()
             return {"RUNNING_MODAL"}
         if event.type == "ESC" and press and self.track is not None:
@@ -523,6 +545,13 @@ class MINICAD_OT_draw(SnapMixin, PlaneMixin, SketchMixin, EditMixin, ConstraintU
                 self._finish(context)
                 return {"FINISHED"}
             return {"RUNNING_MODAL"}
+        if inside and self.sbox is None and self.smenu is None and self.sk_drag is None and \
+                self._sbar_event(context, event, mx, my, press):
+            return {"RUNNING_MODAL"}               # yakalama çubuğu
+        if (inside or self.sbox is not None or self.smenu is not None) and self.track is None:
+            r = self._sel_event(context, event, mx, my, press)     # Seç: çoklu nokta seçimi
+            if r is not None:
+                return r
 
         if inside and self.phase == "DRAW" and self.sk_drag is None and self.track is None and \
                 self.tool not in MODIFY_TOOLS:
@@ -769,6 +798,18 @@ def register():
         bpy.utils.register_class(c)
     bpy.types.Scene.minicad_grid_snap = bpy.props.BoolProperty(
         name="Izgara Yakalama", description="Çizerken ızgaraya hafif yakalama (I)", default=True)
+    bpy.types.Scene.minicad_snap_points = bpy.props.BoolProperty(
+        name="Nokta Yakalama", description="Uç / orta / merkez / kesişim / nokta yakalama (F5)",
+        default=True)
+    bpy.types.Scene.minicad_snap_edges = bpy.props.BoolProperty(
+        name="Kenar Yakalama", description="Kenar üstünde en yakın noktaya yakalama (F6)",
+        default=True)
+    bpy.types.Scene.minicad_snap_guides = bpy.props.BoolProperty(
+        name="Kılavuzlar", description="Yatay / dikey / paralel / dik / hiza / uzantı "
+        "kılavuzları (F7)", default=True)
+    bpy.types.Scene.minicad_snap_radius = bpy.props.IntProperty(
+        name="Uç Mıknatısı (px)", description="İmleç bir uca / noktaya bu kadar piksel "
+        "yaklaşınca o uç yakalanır (kenar ve ızgaradan önce gelir)", default=24, min=8, max=80)
     bpy.types.Scene.minicad_draw_target = bpy.props.EnumProperty(
         name="Çizim Hedefi", description="Bitir'e basınca taslak nereye kaydedilsin",
         items=[("ACTIVE", "Mevcut eğri", "Aktif / son kullanılan eğri objesine yeni spline "
@@ -799,7 +840,8 @@ def unregister():
     cleanup_all()
     if _on_load_pre in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.remove(_on_load_pre)
-    for name in ("minicad_grid_snap", "minicad_grid_alpha", "minicad_grid_fade",
+    for name in ("minicad_grid_snap", "minicad_snap_points", "minicad_snap_edges",
+                 "minicad_snap_guides", "minicad_snap_radius", "minicad_grid_alpha", "minicad_grid_fade",
                  "minicad_grid_size", "minicad_draw_target",
                  "minicad_look_at",
                  "minicad_pick_plane"):

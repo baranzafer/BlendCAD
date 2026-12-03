@@ -467,6 +467,7 @@ class SketchMixin:
         if self.last_closed is not None and self.last_closed[0] == "sketch":
             self.last_closed = out.get(self.last_closed[1])
         self.sk_sel = None
+        self.msel = []
         self._hist_reset()                       # kaydedildi: geri alma artık Blender'da
         return out
 
@@ -828,6 +829,7 @@ class SketchMixin:
             setattr(self, k, v)
         self._hsnap, self._hsig = snap, self._state_sig()
         self.sk_sel = self.sk_hover = None
+        self.msel = []
         self.preview = []
         self.dirty = True
         self._refresh(context)

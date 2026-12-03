@@ -57,6 +57,10 @@ GRID_PX = 6          # ızgara mıknatısı (piksel): bilerek zayıf
 
 GRID_MIN_PX = 18     # ekranda ızgara aralığı en az bu kadar piksel
 
+# Uç mıknatısı (v0.23): bu türler normal yakalama yarıçapının dışında, mıknatıs yarıçapında
+# (minicad_snap_radius) da yakalanır; kenar ("Yakın") ve ızgaradan önce gelir.
+MAGNET_KINDS = ("Uç", "Nokta", "Başlangıç")
+
 PRIORITY = {"Başlangıç": -1, "Uç": 0, "Merkez": 0, "Nokta": 0, "Orta": 1, "Kesişim": 2,
             "Yakın": 3}
 

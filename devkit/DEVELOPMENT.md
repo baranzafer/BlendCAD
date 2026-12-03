@@ -1,4 +1,4 @@
-# Mini CAD — Geliştirme Notları (v0.22.0)
+# Mini CAD — Geliştirme Notları (v0.23.0)
 
 Bu dosya, projeyi **yeni bir sohbette** kaldığı yerden sürdürmek için yazıldı. Yeni sohbete
 başlarken bu dosyayı oku. Kodun tamamını baştan okumak gerekmez; aşağıdaki modül haritası
@@ -8,21 +8,21 @@ hangi dosyaya bakılacağını söyler.
 
 ## 0. Yeni sohbette nasıl başlanır
 
-Kod GitHub'da: `baranzafer/mini-cad` deposu, **`claude/nice-albattani-hfscvj`** dalı.
+Kod GitHub'da: `baranzafer/mini-cad` deposu, **`claude/focused-fermi-mcfxgu`** dalı.
 - Eklenti `mini_cad/` klasöründe, testler ve araçlar `devkit/` klasöründe.
 - Kurulum zip'leri `dist/` klasöründe.
 - Her sürüm ayrı bir commit.
 
 **A) Claude Code (web) ile — önerilen, zip gerekmez**
 1. Yeni oturumu `baranzafer/mini-cad` deposuyla aç.
-2. Açılış mesajı: "Mini CAD projesine devam ediyoruz. Kod `claude/nice-albattani-hfscvj`
+2. Açılış mesajı: "Mini CAD projesine devam ediyoruz. Kod `claude/focused-fermi-mcfxgu`
    dalında; önce o dalı al ve DEVELOPMENT.md'yi oku." Ardından isteklerini yaz.
 3. Claude'un yapacağı kurulum:
    - Yeni oturumun kendi çalışma dalı farklı adda olabilir. O dal bu dalın son commit'inden
      başlatılır:
      ```bash
-     git fetch origin claude/nice-albattani-hfscvj
-     git checkout -B <oturumun dalı> origin/claude/nice-albattani-hfscvj
+     git fetch origin claude/focused-fermi-mcfxgu
+     git checkout -B <oturumun dalı> origin/claude/focused-fermi-mcfxgu
      ```
    - Başlangıç durumu için testler çalıştırılır:
      ```bash
@@ -52,7 +52,7 @@ Kod GitHub'da: `baranzafer/mini-cad` deposu, **`claude/nice-albattani-hfscvj`** 
 **Beklenen başlangıç:** `t6.py` ve `t14.py` dışındaki her test **geçti** (bu ikisi v0.12'den
 beri bayat, "(bilinen)" olarak işaretlenir). `SONUÇ: tamam` görünmeli.
 
-Değişiklikten sonra testler yeniden çalıştırılır. Gerekirse yeni test eklenir (`t59.py` ...),
+Değişiklikten sonra testler yeniden çalıştırılır. Gerekirse yeni test eklenir (`t60.py` ...),
 sürüm artırılır ve paketlenir (§8).
 
 ---
@@ -206,6 +206,8 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `draw_text.py` | 236 | TextMixin: Metin aracı (yazı → eğri), Taslağa al (Edit Sketch) |
 | `links.py` | 282 | İlişkisel desen / yansıtma: kopyaları kaynaktan yeniden üretir, adet değişince ekler / siler |
 | `draw_skcons.py` | 433 | SketchConsMixin: taslak kısıtları (uid referansı, canlı çözüm, Bitir'de gerçek kısıt), sağ tıkla silme |
+| `draw_snapctl.py` | 170 | SnapCtlMixin (v0.23): yakalama türlerini aç / kapa (F5–F8, I), yakalama çubuğu, uç mıknatısı yarıçapı |
+| `draw_select.py` | 360 | SelectMixin (v0.23): Seç aracında taslak noktalarının çoklu seçimi (tık / Shift / kutu), birlikte taşıma, sağ tık Birleştir |
 | `drawmath.py` | 627 | bpy'siz çizim matematiği: düzlemler, doğru / yay / daire / dikdörtgen, B-spline→Bézier (Boehm), Catmull-Rom, kalem, kılavuz rafinesi |
 | `snapmath.py` | 410 | FORGE snap_math (GPL başlıklı kopya) |
 | `palette.py` | 615 | Kayan araç paleti (GPU): araç / düzlem / kısıt / taslak / hedef / seçenek düğmeleri, ikon çizgileri |
@@ -239,7 +241,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 
 **Sınıf:** `MINICAD_OT_draw(SnapMixin, PlaneMixin, SketchMixin, EditMixin, ConstraintUIMixin,
 RenderMixin, ModifyMixin, TransformMixin, ShapeMixin, DimMixin, TextMixin, SketchConsMixin,
-bpy.types.Operator)`. Mixin'lerde **aynı adlı metot olmamalı** (v0.16'da
+SnapCtlMixin, SelectMixin, bpy.types.Operator)`. Mixin'lerde **aynı adlı metot olmamalı** (v0.16'da
 `_offset_update` çakışması yakalandı). Kontrol:
 `grep -ho "^    def [a-zA-Z_0-9]*" draw_*.py draw.py | sort | uniq -d` boş dönmeli.
 
@@ -277,6 +279,7 @@ Diğer kısayollar:
 - **Çizerken:**
   - C: başlangıca dönüp kapatır. F: kapalı çizgiden yüzey (Ctrl+F: yeni gövde).
   - Shift: 15° adım. Ctrl: yakalama kapalı. I: ızgara yakalaması aç / kapa.
+  - F5 nokta, F6 kenar, F7 kılavuz, F8 bütün yakalama (v0.23; ayrıntı "Yakalama" altında).
   - T: iz; referans noktadan eksenler boyunca kesikli çizgilerle başlangıç noktası tayini.
   - Yazarak ölçü girilir (`25mm`, `30`); Tab sonraki alana geçer.
   - Backspace: son noktayı geri alır.
@@ -310,6 +313,28 @@ Diğer kısayollar:
     Eksen kilidinde (X/Y/Z) yazılan değer eksen boyunca kaydırmadır.
   - Bırakınca ya da Enter ile uygulanır. Sürüklenen öğenin yüksekliği korunur.
 - Durum alanları: `sk_hover` / `sk_drag` / `sk_sel`.
+
+**v0.23.0: Seç aracında çoklu nokta** (`draw_select`):
+- Taslakta çizgi varken Seç (W) taslak noktalarıyla çalışır; taslak boşken eskisi gibi tıkları
+  Blender'a bırakır.
+  - Tık: nokta seçilir (`self.msel`, seçim sırasıyla `("pt", çizgi, düğüm, 0)`).
+  - Shift+tık: ekle / çıkar.
+  - Boşlukta basılı sürükleme: kutu (Shift ekler, Ctrl çıkarır).
+  - Boşluğa sürüklemeden tık: seçim varsa bırakır; yoksa Blender'ın nesne seçimi
+    (`bpy.ops.view3d.select`). Sağ üst köşe (gezinme gizmosu) Blender'a bırakılır.
+- Seçili noktayı sürükleyince bütün seçim aynı kaydırmayla taşınır (`sk_drag["multi"]`,
+  `origs`, `mpos`). Yakalama ve eksen kilidi tutulan noktaya uygulanır, pivot okları da çalışır.
+  Sürüklemeden tık yalnızca o noktayı seçer. Esc seçimi bırakır.
+- **Sağ tık (2+ nokta): Birleştir menüsü** (`_merge_points`): 1. → 2. (son seçilene),
+  2. → 1. (ilk seçilene), ortada (ortalama), seçimi bırak. Menüde üzerine gelince hedef
+  gösterilir.
+  - Ayrı çizgilerin uçları yalnızca çakışık olur; Bitir'de `_auto_joints` Çakışık kısıtı
+    yazar.
+  - Aynı açık çizginin iki ucu birleşirse çizgi kapanır (`last_closed`, F ile yüzey).
+  - Aynı çizgide komşu iki nokta birleşirse sıfır boylu parça silinir (oto kısıt `chain`
+    referansları eşlenir).
+  - Yapı değişince `uid` ve `node_ids` düşer.
+- Taslak değişince (`_set_sketch`, geçmiş, Bitir, düzlem) seçim temizlenir.
 
 **v0.22.0: taslak kısıtları** (`draw_skcons`):
 - Kısıt / ölçü aracı seçmek taslağı Bitir'lemez; yalnızca süren çizgi taslağa eklenir.
@@ -491,6 +516,22 @@ Diğer kısayollar:
 **Yakalama:**
 - Yakalanan noktalar: tel kafes ve CAD gövde kenarlarının ucu / ortası, çember ve yay merkezleri,
   kesişimler, kenar üstünde en yakın nokta.
+- **Yakalama denetimi** (v0.23.0, `draw_snapctl`): türler ayrı ayrı açılıp kapanır.
+  - Nokta (F5, `snap_pts`, `minicad_snap_points`): uç / orta / merkez / kesişim / nokta /
+    başlangıç. Kenar (F6, `snap_edges`): "Yakın". Kılavuz (F7, `snap_guides`): `dm.refine` ve
+    yay devamı; kapalıyken Shift 15° yine çalışır. Izgara (I, `grid_on`). Yakalama (F8,
+    `snap_on`, oturumluk): hepsi. Ctrl basılıyken hepsi geçici kapalı.
+  - Görünümün alt ortasında **yakalama çubuğu**: tıklayınca açar / kapar, kısayolu yazar.
+    Ctrl basılıyken "geçici kapalı" yazar.
+  - Kısayollar çizerken, düzlem seçerken ve **sürüklerken** de çalışır (sürüklerken I de):
+    hassas tutamaç ayarında ızgara anında kapatılır, sürükleme yeniden hesaplanır.
+  - Ayarlar sahnede saklanır; panelden değişirse `_update` başında araca eşlenir
+    (`_snapctl_sync`).
+- **Uç mıknatısı** (v0.23.0, `MAGNET_KINDS` = Uç / Nokta / Başlangıç,
+  `minicad_snap_radius`, varsayılan 24 px): imleç uca tam denk gelmese de bu uzaklıkta uç
+  yakalanır. Sıra: normal yarıçapta (12 px) noktalar (öncelik tablosuyla) → kesişim → mıknatıs
+  ucu → kenar ("Yakın") → kılavuz / ızgara. Sürüklerken de geçerli (`_point_snap_excluding`,
+  sürüklenen noktaların eski konumları hariç).
 - Kılavuzlar (snapmath): yatay / dikey, paralel / dik, devam, uç / orta / merkez hizası, doğru
   uzantısı, teğet uzantı, yay çemberi boyunca devam.
 - Hepsi **zayıf mıknatıs**; çizimi engellemez. Öncelik `PRIORITY` tablosuyla belirlenir.
@@ -531,7 +572,8 @@ devam eder; boşlukta başlarsa 3 noktalı yay gibi davranır. `start_tan` iki k
   noktadan geçen zemin tek adımda seçilir (yön: üzerindeki düzlem, yoksa mevcut yön). Bu kısayol
   yalnızca geçici zeminde vardır; normal düzlem seçimi iki aşamalı kalır.
 
-**Sahne ayarları:** `minicad_grid_snap`, `minicad_grid_alpha`, `minicad_draw_target`,
+**Sahne ayarları:** `minicad_grid_snap`, `minicad_snap_points`, `minicad_snap_edges`,
+`minicad_snap_guides`, `minicad_snap_radius`, `minicad_grid_alpha`, `minicad_draw_target`,
 `minicad_look_at`, `minicad_pick_plane`, `minicad_auto_constraints`,
 `minicad_show_constraints`.
 
@@ -669,6 +711,7 @@ Betiğin yaptıkları:
 | t53 | Aşama 4 modal: Ölçü (uzunluk, açı, paralel uzaklık, nokta mesafesi, nokta-doğru, yarıçap, çap, değer düzenleme), Eş merkezli, Yatay / Dikey, Simetrik (çizgi), Pürüzsüz (G2) |
 | t54 | solver: SYMLINE, PTLINE, LINEDIST, RADIUSN, EQDIST |
 | t57 | Delikli yüzey: chain_loops / nest_loops (delik, adacık, ayrı döngüler, düzlemsel olmayan), gather → motor (delik sayısı, alt yüzler) |
+| t59 | v0.23: uç mıknatısı, F5–F8 / I / yakalama çubuğu, sürüklerken ızgara kapatma, Seç aracında kutu / Shift+tık, çoklu taşıma (geri al), Birleştir (1.→2., 2.→1., ortada, çizgiyi kapatma, komşu nokta), boş taslakta Blender'a geçiş |
 | t58 | Taslak kısıtları (Bitir'lememe, canlı çözüm, ölçü, sürükleme / taşıma, geri al, silme, Bitir, karışık ve yay kısıtları), F ile iç içe çizgiler, dairesel ızgara |
 | tools/occ_holes_check.py | GERÇEK OCC ile delikli yüz (alan, ortak kenar, iki yön) |
 | t56 | 2. parti: ayna simetri kısıtları, yuvarlamada eşit, ilişkisel dikdörtgen / dairesel desen (adet / aralık / kaynak izleme / silme ve remap), ilişkisel yansıtma, taslağa al (remap, taşıma, geri yazma), metin |
@@ -716,7 +759,12 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
 - Taslak sürüklerken ölçü kutusu görünür. Yazılan değer kilitler, X/Y/Z hâlâ eksen kilididir.
 - Kısıt simgesine hover'da hiçbir şey açılmaz, menü yalnızca sağ tıkla açılır. Yakalama
   simgelere yapışmaz.
-- Esc iki aşamalıdır: önce Seç / duraklat, sonra kapat.
+- Esc iki aşamalıdır: önce Seç / duraklat, sonra kapat. (v0.23: Seç'te nokta seçimi varsa
+  Esc önce onu bırakır.)
+- Seç aracı taslak boşken tıkları Blender'a bırakır; taslak varken boşluğa tık (seçim yoksa)
+  Blender seçimini çalıştırır.
+- Uç mıknatısı kesişimden sonra, kenar ve ızgaradan önce gelir; yakalama türlerinin
+  kısayolları sürüklerken de çalışır.
 - Q son iki araç arasında geçiş yapar.
 - Düzlem seçimi iki aşamalıdır: yön, sonra yükseklik.
 - Oto kısıt yalnızca sağlanıyorsa yazılır.
@@ -835,3 +883,10 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   - Delikli yüzey: B harfi gibi dış sınır + delikler; F iç içe çizgileri birlikte alır.
   - Izgara: spot ışığı gibi yumuşak geçişli daire (yumuşaklık ve yarıçap ayarlanır).
   - Yeni modül `draw_skcons.py`; testler t57, t58; araç `occ_holes_check.py`.
+- **0.23.0:** yakalama denetimi ve nokta birleştirme.
+  - Yakalama türleri ayrı ayrı: F5 nokta, F6 kenar, F7 kılavuz, I ızgara, F8 hepsi;
+    görünümün altında tıklanabilir yakalama çubuğu; sürüklerken de çalışır.
+  - Uç mıknatısı: imleç uca tam denk gelmese de (varsayılan 24 px) uç yakalanır.
+  - Seç aracında taslak noktalarının çoklu seçimi (tık, Shift+tık, kutu), birlikte taşıma,
+    sağ tık Birleştir (ilkini ikinciye / ikinciyi ilkine / ortada).
+  - Yeni modüller `draw_snapctl.py`, `draw_select.py`; test t59.

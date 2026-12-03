@@ -81,12 +81,19 @@ class EditMixin:
             base = self._cur_plane() or self.tmp_plane or self._make_plane(self.plane_mode, pos)
             self.sk_sel = key
             self.typed, self.field = ["", ""], 0
+            multi = self._msel_drag_keys(key)     # Seç aracında çoklu seçim birlikte taşınır
+            origs = {si: [dict(sg, p=tuple(np.array(q) for q in sg["p"]))
+                          for sg in self.sketch[si]["segs"]]
+                     for si in {k[1] for k in multi}}
             self.sk_drag = {"key": key, "press": (mx, my), "moved": axis is not None,
                             "axis": axis, "pivot": axis is not None,
                             "orig": [dict(sg, p=tuple(np.array(q) for q in sg["p"]))
                                      for sg in st["segs"]],
                             "pos": np.asarray(pos, dtype=np.float64).copy(),
-                            "plane": base.moved(pos), "event": (mx, my)}
+                            "plane": base.moved(pos), "event": (mx, my),
+                            "multi": multi, "origs": origs,
+                            "mpos": {k: np.asarray(self._item_pos(k), dtype=np.float64).copy()
+                                     for k in multi}}
             self.area.tag_redraw()
             return True
         return False
@@ -167,9 +174,17 @@ class EditMixin:
         _poly([(c[0] - 11 * s, c[1]), (c[0] + 11 * s, c[1])], (1, 1, 1, 0.6), 1.0, region)
         _poly([(c[0], c[1] - 11 * s), (c[0], c[1] + 11 * s)], (1, 1, 1, 0.6), 1.0, region)
 
+    def _drag_own(self):
+        """Sürüklenen nokta(lar)ın eski konumları (yakalama onlara yapışmaz)."""
+        d = self.sk_drag
+        return [d["pos"]] + [d["mpos"][k] for k in d.get("multi") or ()]
+
     def _drag_cancel(self):
         d = self.sk_drag
         if d is not None:
+            for si, orig in (d.get("origs") or {}).items():
+                if si < len(self.sketch):
+                    self.sketch[si]["segs"] = orig
             self.sketch[d["key"][1]]["segs"] = d["orig"]
         self.sk_drag = None
         self.dirty = True
@@ -201,13 +216,18 @@ class EditMixin:
             if d["moved"]:
                 self.dirty = True
                 if getattr(self, "skc", None):        # taslak kısıtları: sürüklenen yerinde
-                    k_ = d["key"]
-                    pref = None
-                    if k_[0] == "pt" and k_[1] < len(self.sketch):
-                        pref = {("@sk", self._uid(k_[1]), k_[2])}
-                    self._sk_solve(pref)
-                self._status(context, "Taslak düzenlendi · Bitir (Ctrl+Enter) ile kaydet")
-            elif self.tool != "SELECT":
+                    pref = set()
+                    for k_ in [d["key"]] + list(d.get("multi") or ()):
+                        if k_[0] == "pt" and k_[1] < len(self.sketch):
+                            pref.add(("@sk", self._uid(k_[1]), k_[2]))
+                    self._sk_solve(pref or None)
+                n_ = 1 + len(d.get("multi") or ())
+                self._status(context, (f"{n_} nokta taşındı" if n_ > 1 else "Taslak düzenlendi") +
+                             " · Bitir (Ctrl+Enter) ile kaydet")
+            elif self.tool == "SELECT":
+                if d["key"][0] == "pt" and not d["pivot"]:
+                    self.msel = [d["key"]]            # sürüklemeden tık: yalnız bu nokta
+            else:
                 self.sk_sel = None
                 self._update(context, mx, my)     # sürüklenmedi: normal tık
                 self._place(context)
@@ -329,23 +349,29 @@ class EditMixin:
                 new = new - plane.n * plane.dist(new)    # sürüklenen öğenin yüksekliği kalsın
                 self.info = {"kind": "Yazılan", "plane": plane}
             elif not no_snap:
-                snap = self._point_snap_excluding(mx, my, ro, rd, p0)
+                snap = self._point_snap_excluding(mx, my, ro, rd, self._drag_own())
                 if snap is not None:
                     new = np.asarray(snap[0], dtype=np.float64)
                     self.snap_kind = snap[1]
                 else:
-                    tol = GUIDE_PX * self.ui_scale * self._px_size(new)
-                    anchor = self._drag_anchor()
-                    ref_pts, ref_dirs, ref_segs = self._inference_refs(plane, mx, my)
-                    ref_pts = [r for r in ref_pts
-                               if abs(r[0] - plane.uv(p0)[0]) + abs(r[1] - plane.uv(p0)[1]) > 1e-9]
-                    a_uv = plane.uv(anchor) if anchor is not None else None
-                    q, info = dm.refine(a_uv, plane.uv(new), ref_dirs, ref_pts, ref_segs, tol,
-                                        shift=self.shift)
-                    if info is not None:
-                        new = plane.xyz(q)
-                        info["plane"] = plane
-                        self.info = info
+                    guides = getattr(self, "snap_guides", True)
+                    if guides or self.shift:
+                        tol = GUIDE_PX * self.ui_scale * self._px_size(new)
+                        anchor = self._drag_anchor()
+                        if guides:
+                            ref_pts, ref_dirs, ref_segs = self._inference_refs(plane, mx, my)
+                            ref_pts = [r for r in ref_pts
+                                       if abs(r[0] - plane.uv(p0)[0]) +
+                                       abs(r[1] - plane.uv(p0)[1]) > 1e-9]
+                        else:
+                            ref_pts, ref_dirs, ref_segs = [], [], []
+                        a_uv = plane.uv(anchor) if anchor is not None else None
+                        q, info = dm.refine(a_uv, plane.uv(new), ref_dirs, ref_pts, ref_segs,
+                                            tol, shift=self.shift)
+                        if info is not None:
+                            new = plane.xyz(q)
+                            info["plane"] = plane
+                            self.info = info
                     if self.grid_on:
                         n2, g = self._grid_snap(plane, new, self.info)
                         if g:
@@ -361,7 +387,19 @@ class EditMixin:
             _move_node(segs, key[2], new, st["cyclic"])
         else:
             _move_handle(segs, key[2], key[3], new, st["cyclic"], d["orig"])
-        st["segs"] = segs
+        multi = d.get("multi") or ()
+        if not multi:
+            st["segs"] = segs
+            return
+        # çoklu seçim: diğer noktalar aynı kaydırmayla taşınır
+        delta = np.asarray(new, dtype=np.float64) - d["pos"]
+        lines = {si: [dict(sg, p=tuple(np.array(q) for q in sg["p"])) for sg in orig]
+                 for si, orig in d["origs"].items()}
+        lines[key[1]] = segs
+        for k in multi:
+            _move_node(lines[k[1]], k[2], d["mpos"][k] + delta, self.sketch[k[1]]["cyclic"])
+        for si, sg_ in lines.items():
+            self.sketch[si]["segs"] = sg_
 
     def _draw_sketch3d(self, region):
         for st in self.sketch:
