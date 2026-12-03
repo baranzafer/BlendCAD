@@ -46,6 +46,9 @@ SCENE_TOGGLES = {
     "CONS_SHOW": ("minicad_show_constraints", True),
     "CONS_AUTO": ("minicad_auto_constraints", True),
     "OPT_GRID": ("minicad_grid_snap", True),
+    "OPT_SNAP_PTS": ("minicad_snap_points", True),        # v0.37.0: yakalama türleri
+    "OPT_SNAP_EDGE": ("minicad_snap_edges", True),
+    "OPT_SNAP_GUIDE": ("minicad_snap_guides", True),
     "OPT_LOOK": ("minicad_look_at", True),
     "OPT_FIRST": ("minicad_pick_plane", True),
     "OPT_NEW": ("minicad_draw_target", "NEW"),
@@ -396,6 +399,10 @@ def _dispatch(context, kind, ident):
         if op is not None:
             if ident == "OPT_GRID":
                 op.grid_on = bool(sc.minicad_grid_snap)
+            try:
+                op._snapctl_sync(sc)             # v0.37.0: nokta / kenar / kılavuz
+            except Exception:
+                pass
             _after(context, op)
         return None
     if ident == "OPT_SNAP":

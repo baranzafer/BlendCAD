@@ -312,6 +312,10 @@ def _tool_lines():
                        f"{len(op.track['pts']) if op.track else None} · sürükleme="
                        f"{op.sk_drag['key'] if op.sk_drag else None} · geçici zemin="
                        f"{(getattr(op, 'temp', None) or {}).get('label')}")
+            out.append(f"Yakalama türleri · nokta={getattr(op, 'snap_pts', None)} kenar="
+                       f"{getattr(op, 'snap_edges', None)} kılavuz={getattr(op, 'snap_guides', None)} "
+                       f"ızgara={op.grid_on} · mıknatıs={op._magnet_px():.0f}px · seçili noktalar="
+                       f"{getattr(op, 'msel', None)}")
     except Exception as e:
         out.append(f"Çiz durumu okunamadı: {e}")
     try:

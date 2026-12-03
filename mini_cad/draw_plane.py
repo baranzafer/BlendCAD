@@ -507,6 +507,7 @@ class PlaneMixin:
             pass
         self.track = None
         self.sk_sel = self.sk_hover = None
+        self.msel = []
         self.typed, self.field = ["", ""], 0
         self.preview, self.cursor, self.info, self.snap_kind = [], None, None, None
         self.phase = "PLANE"

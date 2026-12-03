@@ -267,6 +267,15 @@ class MINICAD_PT_select(_Sub, bpy.types.Panel):
             box.label(text="O daire · R dikdörtgen · S/K spline · P kalem · Q önceki araç")
             box.label(text="X/Y/Z eksen kilidi · Shift+X/Y/Z, V düzlem · G geçici zemin")
             box.label(text="Shift+Q düzlem seç · I ızgara · Shift 15°")
+            box.label(text="F5 nokta · F6 kenar · F7 kılavuz · F8 tüm yakalama · Ctrl: geçici yok")
+            box.label(text="Seç (W): kutu / Shift+tık çoklu seçim · sağ tık: birleştir")
+            if hasattr(context.scene, "minicad_snap_radius"):
+                row = box.row(align=True)
+                row.prop(context.scene, "minicad_snap_points", text="Nokta", toggle=True)
+                row.prop(context.scene, "minicad_snap_edges", text="Kenar", toggle=True)
+                row.prop(context.scene, "minicad_snap_guides", text="Kılavuz", toggle=True)
+                row.prop(context.scene, "minicad_grid_snap", text="Izgara", toggle=True)
+                box.prop(context.scene, "minicad_snap_radius")
             box.prop(context.scene, "minicad_grid_alpha", slider=True)
             if hasattr(context.scene, "minicad_grid_fade"):
                 box.prop(context.scene, "minicad_grid_fade", slider=True)

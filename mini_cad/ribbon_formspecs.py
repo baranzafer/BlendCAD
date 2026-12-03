@@ -431,6 +431,16 @@ def settings(ui, ctx):
         ui.prop(p, "lin_defl")
         ui.prop(p, "ang_defl")
         ui.prop(p, "join_tol")
+    ui.section("Yakalama")
+    if hasattr(sc, "minicad_snap_radius"):
+        with ui.row():
+            ui.prop(sc, "minicad_snap_points", "Nokta", style="toggle")
+            ui.prop(sc, "minicad_snap_edges", "Kenar", style="toggle")
+            ui.prop(sc, "minicad_snap_guides", "Kılavuz", style="toggle")
+            ui.prop(sc, "minicad_grid_snap", "Izgara", style="toggle")
+        ui.prop(sc, "minicad_snap_radius")
+        ui.label("F5 nokta · F6 kenar · F7 kılavuz · I ızgara · F8 hepsi · Ctrl: geçici yok",
+                 "dim")
     ui.section("Izgara")
     for n in ("minicad_grid_alpha", "minicad_grid_fade", "minicad_grid_size"):
         if hasattr(sc, n):

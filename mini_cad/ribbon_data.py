@@ -193,8 +193,19 @@ _SKETCH = [
           "X / Y).", key="Shift+Tab", toggle=True, small=True, short="Hassas"),
     ]),
     ("Seçenekler", [
-        B("OPT_SNAP", "SNAP", "Yakalama", "Uç / orta / kesişim yakalama ve kılavuzlar.",
-          ["Ctrl basılıyken geçici olarak kapalı"], toggle=True, small=True),
+        B("OPT_SNAP", "SNAP", "Yakalama", "Bütün yakalamalar (nokta, kenar, kılavuz, ızgara).",
+          ["Ctrl basılıyken geçici olarak kapalı",
+           "Türler ayrı ayrı: F5 nokta · F6 kenar · F7 kılavuz · I ızgara",
+           "Görünümün altındaki yakalama çubuğundan da açılıp kapanır"],
+          key="F8", toggle=True, small=True),
+        B("OPT_SNAP_PTS", "POINT", "Nokta yakalama", "Uç / orta / merkez / kesişim / nokta.",
+          ["İmleç uca tam denk gelmese de mıknatıs yarıçapındaki uç yakalanır (Ayarlar)"],
+          key="F5", toggle=True, small=True, short="Nokta"),
+        B("OPT_SNAP_EDGE", "LINE", "Kenar yakalama", "Kenar / eğri üstünde en yakın nokta.",
+          key="F6", toggle=True, small=True, short="Kenar"),
+        B("OPT_SNAP_GUIDE", "HORIZ", "Kılavuzlar", "Yatay / dikey / paralel / dik / hiza / "
+          "uzantı kılavuzları.", ["Kapalıyken Shift ile 15° adım yine çalışır"],
+          key="F7", toggle=True, small=True, short="Kılavuz"),
         B("OPT_GRID", "GRID", "Izgara", "Izgaraya hafif yakalama; aralık yakınlaştırmaya göre "
           "değişir.", key="I", toggle=True, small=True),
         B("OPT_LOOK", "LOOK", "Düzleme bak", "Düzlem seçince görünüm düzleme döner.",

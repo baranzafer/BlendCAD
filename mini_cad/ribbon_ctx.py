@@ -265,6 +265,8 @@ def menu_for(target):
         return _sketch_menu(target)
     if k == "EDGE":
         return _edge_menu(target)
+    if k == "MERGE":
+        return _merge_menu(target)
     return None
 
 
@@ -448,6 +450,33 @@ def _sketch_menu(t):
         _I("tan", "Teğet (2. nesneyi seç)", tool("C_TANGENT"), "TANGENT"),
     ]
     return "Taslak nesnesi", "LINE", items
+
+
+def _merge_menu(t):
+    """v0.37.0: Seç aracında 2+ taslak noktası seçiliyken sağ tık: Birleştir."""
+    op = ra.draw_op()
+    if op is None or len(op._msel_valid()) < 2:
+        return None
+
+    def go(mode):
+        def f():
+            o = ra.draw_op()
+            if o is None:
+                return
+            if mode == "CLEAR":
+                o.msel, o.sk_sel = [], None
+                o._status(bpy.context, "Seçim bırakıldı")
+            else:
+                o._merge_points(bpy.context, mode)
+            ra._after(bpy.context, o)
+        return f
+    items = [{"head": "Birleştir"}]
+    for ident, label in op._merge_items():
+        if ident == "CLEAR":
+            items.append(SEP)
+        items.append(_I("m_" + ident, label, go(ident),
+                        "CLOSE" if ident == "CLEAR" else "COINCIDENT"))
+    return f"Taslak noktaları · {len(op.msel)} seçili", "POINT", items
 
 
 def _edge_menu(t):

@@ -13,7 +13,8 @@ from . import core
 from . import drawmath as dm
 from . import surfmath as sfm
 from .draw_common import (
-    ATTACH_KINDS, CLICK_SHAPES, COL_GUIDE, COL_SNAP, FIELDS, GRID_PX, GUIDE_PX, MODIFY_TOOLS, PRIORITY, REF_PX,
+    ATTACH_KINDS, CLICK_SHAPES, COL_GUIDE, COL_SNAP, FIELDS, GRID_PX, GUIDE_PX, MAGNET_KINDS,
+    MODIFY_TOOLS, PRIORITY, REF_PX,
     SHAPE_TOOLS,
     _Refs,
     _axis_col, _dashed, _marker, _project, _seg_px_dist, _text, parse_angle, parse_length,
@@ -249,17 +250,24 @@ class SnapMixin:
             P = np.vstack([P] + [np.asarray(p).reshape(1, 3) for p, _ in extra])
             kinds += [k for _, k in extra]
             ids += [None] * len(extra)
-        if len(P):
+        pts_on = getattr(self, "snap_pts", True)
+        magnet = None
+        if len(P) and pts_on:
             px, ok, z = _project(P, M, self.region)
             d = np.linalg.norm(px - m, axis=1)
             d = np.where(ok, d, np.inf)
-            idx = np.where(d <= self.radius)[0]
+            idx = np.where(d <= self._magnet_px())[0]
             if anchor is not None:            # kendi çapasına yapışmasın
                 idx = [i for i in idx if np.linalg.norm(P[i] - anchor) > 1e-9]
-            if len(idx):
-                best = min(idx, key=lambda i: (PRIORITY[kinds[i]], d[i], z[i]))
+            near = [i for i in idx if d[i] <= self.radius]
+            if len(near):
+                best = min(near, key=lambda i: (PRIORITY[kinds[i]], d[i], z[i]))
                 return P[best], kinds[best], ids[best]
-        if refs.chords:
+            far = [i for i in idx if kinds[i] in MAGNET_KINDS]
+            if far:                           # uç mıknatısı: kesişimden sonra, kenardan önce
+                best = min(far, key=lambda i: (d[i], z[i]))
+                magnet = (P[best], kinds[best], ids[best])
+        if refs.chords and pts_on:
             A = np.array([c[0] for c in refs.chords])
             B = np.array([c[1] for c in refs.chords])
             pa, oka, _ = _project(A, M, self.region)
@@ -284,7 +292,9 @@ class SnapMixin:
                         best = (dq, q)
             if best is not None:
                 return best[1], "Kesişim", None
-        if len(refs.A):
+        if magnet is not None:
+            return magnet
+        if len(refs.A) and getattr(self, "snap_edges", True):
             pa, oka, za = _project(refs.A, M, self.region)
             pb, okb, zb = _project(refs.B, M, self.region)
             dd, t = _seg_px_dist(pa, pb, m)
@@ -431,6 +441,7 @@ class SnapMixin:
 
     def _update(self, context, mx, my):
         self.mouse = (mx, my)
+        self._snapctl_sync(context.scene)        # panelden değiştirilen yakalama ayarları
         self._refs_sync(context)
         if self.phase == "PLANE":
             self._hover_plane(context, mx, my)
@@ -505,7 +516,7 @@ class SnapMixin:
             snap_on_plane = snap is not None and PRIORITY.get(snap[1], 3) <= 1 and \
                 abs(float(plane.dist(np.asarray(snap[0], dtype=np.float64)))) <= \
                 1e-9 * (1.0 + float(np.abs(snap[0]).max()))
-            if not snap_on_plane:
+            if not snap_on_plane and getattr(self, "snap_edges", True):
                 lock_hit = self._lock_curve_hit(mx, my, ("plane", plane.o, plane.n))
         if lock_hit is not None:
             p = lock_hit[0]
@@ -529,17 +540,22 @@ class SnapMixin:
                 else plane.ray_hit(ro, rd)
             if p is None:
                 p = self.cursor if self.cursor is not None else plane.o
-            if not no_snap and not locked:
+            guides = getattr(self, "snap_guides", True)
+            if not no_snap and not locked and (guides or self.shift):
                 tol = GUIDE_PX * self.ui_scale * self._px_size(p)
-                ref_pts, ref_dirs, ref_segs = self._inference_refs(plane, mx, my)
+                if guides:
+                    ref_pts, ref_dirs, ref_segs = self._inference_refs(plane, mx, my)
+                else:                             # kılavuzlar kapalı (F7): yalnız Shift 15°
+                    ref_pts, ref_dirs, ref_segs = [], [], []
+                    self._cur_chords = []
                 a_uv = plane.uv(anchor) if anchor is not None else None
                 pt = self._prev_tangent() if self.tool not in SHAPE_TOOLS else None
                 prev = None
-                if pt is not None:
+                if pt is not None and guides:
                     prev = (float(np.dot(pt, plane.u)), float(np.dot(pt, plane.v)))
                 q, info = dm.refine(a_uv, plane.uv(p), ref_dirs, ref_pts, ref_segs, tol,
                                     shift=self.shift, prev_dir=prev)
-                if info is None or info.get("kind") == "Hiza":
+                if guides and (info is None or info.get("kind") == "Hiza"):
                     p2 = self._arc_continue(plane, plane.xyz(q) if info else p, tol,
                                             info.get("guides") if info else None)
                     if p2 is not None:
@@ -551,6 +567,7 @@ class SnapMixin:
                     p = plane.xyz(q) + plane.n * plane.dist(p)
                     info["plane"] = plane
                     self.info = info
+            if not no_snap and not locked:
                 if self.grid_on:
                     p2, g = self._grid_snap(plane, p, self.info)
                     if g:
@@ -862,7 +879,7 @@ class SnapMixin:
         if typed is not None:
             t = math.copysign(abs(typed), t if t != 0 else 1.0) if not \
                 self.typed[0].strip().startswith("-") else typed
-        elif self.grid_on and not self.ctrl:
+        elif self.grid_on and not self.ctrl and self.snap_on:
             p = base + ax * t
             gs = self._grid_step(p)
             g = round(t / gs) * gs
@@ -950,16 +967,24 @@ class SnapMixin:
             _text(cur[0] + 14 * s, cur[1] + 12 * s, txt, col, int(12 * s))
 
     def _point_snap_excluding(self, mx, my, ro, rd, own):
+        """Sürüklerken yakalama: uç / merkez / orta / nokta. Uçlara mıknatıs yarıçapında da
+        yapışır (v0.37). own: sürüklenen nokta(lar)ın eski konumu (onlara yapışılmaz)."""
         M = np.array(self.rv3d.perspective_matrix, dtype=np.float64)
         P = self.refs.P
-        if not len(P):
+        if not len(P) or not getattr(self, "snap_pts", True):
             return None
+        own = np.asarray(own, dtype=np.float64).reshape(-1, 3)
         px, ok, _ = _project(P, M, self.region)
         dd = np.where(ok, np.linalg.norm(px - np.array([mx, my]), axis=1), np.inf)
-        for i in np.argsort(dd)[:8]:
-            if dd[i] > self.radius:
+        mag = self._magnet_px()
+        for i in np.argsort(dd)[:12]:
+            if dd[i] > mag:
                 return None
-            if np.linalg.norm(P[i] - own) > 1e-9 and self.refs.kinds[i] in ("Uç", "Merkez",
-                                                                               "Orta"):
-                return P[i], self.refs.kinds[i]
+            kind = self.refs.kinds[i]
+            if kind not in ("Uç", "Merkez", "Orta", "Nokta"):
+                continue
+            if dd[i] > self.radius and kind not in MAGNET_KINDS:
+                continue
+            if float(np.min(np.linalg.norm(own - P[i], axis=1))) > 1e-9:
+                return P[i], kind
         return None

@@ -196,6 +196,7 @@ class RenderMixin:
                 self._skc_draw2d(region)
                 self._txt_draw2d(region)
                 self._draw_sketch2d(region)
+                self._draw_select2d(region)
                 self._jn_draw2d(region)
                 self._draw_pivot(region)
                 self._draw_track2d(region)
@@ -205,6 +206,7 @@ class RenderMixin:
                 self._draw_sketch2d(region)
                 self._draw_offset2d(region)
             self._draw_gmenu(region)
+            self._draw_snapbar(region)
             if ribbon_state.palette_allowed() and not ribbon_state.is_running():      # v0.28.0: şerit açıkken paleti şerit üstlenir
                 self.palette.draw(region, st)
             gpu.state.blend_set("NONE")

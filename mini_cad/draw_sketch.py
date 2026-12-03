@@ -463,6 +463,7 @@ class SketchMixin:
                 self.dirty = True
                 self._status(context, f"Bitti: {len(edited)} çizgi geri yazıldı")
                 self.sk_sel = None
+                self.msel = []
                 self._hist_reset()
             self._thaw()
             return out
@@ -534,6 +535,7 @@ class SketchMixin:
         if self.last_closed is not None and self.last_closed[0] == "sketch":
             self.last_closed = out.get(self.last_closed[1])
         self.sk_sel = None
+        self.msel = []
         self._hist_reset()                       # kaydedildi: geri alma artık Blender'da
         self._thaw()
         try:                                     # v0.32.0: model denetimi (gizli uyuşmazlık)
@@ -997,6 +999,7 @@ class SketchMixin:
             setattr(self, k, v)
         self._hsnap, self._hsig = snap, self._state_sig()
         self.sk_sel = self.sk_hover = None
+        self.msel = []
         self.preview = []
         self.dirty = True
         self._refresh(context)

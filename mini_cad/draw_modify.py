@@ -104,6 +104,7 @@ class ModifyMixin:
             self._sk_solve()                     # taslak kısıtları korunur
         self.mod = None
         self.sk_sel = self.sk_hover = None
+        self.msel = []
         try:
             from . import recorder
             recorder.log("çiz", f"{self.tool}: {msg} · taslak {len(self.sketch)} çizgi")
