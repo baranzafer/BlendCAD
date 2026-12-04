@@ -1,4 +1,4 @@
-# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.38.0)
+# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.39.0)
 
 > **Ad değişikliği (v0.27.0):** eklentinin görünen adı **BlendCAD** oldu. Paket kimliği
 > (`id = "mini_cad"`), klasör adı, `minicad.*` operatörleri ve `MINICAD_*` sınıfları
@@ -12,7 +12,7 @@ hangi dosyaya bakılacağını söyler.
 
 ## 0. Yeni sohbette nasıl başlanır
 
-Kod GitHub'da: `baranzafer/mini-cad` deposu, **`claude/focused-fermi-mcfxgu`** dalı (v0.38.0; v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
+Kod GitHub'da: `baranzafer/mini-cad` deposu, **`claude/focused-fermi-mcfxgu`** dalı (v0.39.0; v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
 - Eklenti `mini_cad/` klasöründe, testler ve araçlar `devkit/` klasöründe.
 - Kurulum zip'leri `dist/` klasöründe.
 - Her sürüm ayrı bir commit.
@@ -1395,6 +1395,14 @@ değiştirilebilsin: Free, Automatic, Vector, Aligned, Toggle Free/Align"):
 - Taslağa al: spline'ın tutamaç türleri `h0` / `h3`'e okunur (geri yazınca korunur).
   `seg_sub` kesilen yeni uçta türü düşürür, `reverse_seg` yer değiştirir.
 
+**Göreli sürükleme (v0.39.0;** kullanıcı: "noktanın / tutamacın yanına tıklayınca imlecin altına
+snap oluyor, hassas oynatmada fazla yer değiştiriyor"): sürükleme başında basılan yer ile öğenin
+farkı (`sk_drag["grab"]`, `EditMixin._grab_offset`, sürükleme düzleminde) saklanır; serbest
+sürüklemede ve X / Y / Z kilidinde (eksendeki payı) çıkarılır. Öğe imlecin altına atlamaz,
+farenin hareketi kadar kayar (pivot okuna basınca da). Nokta / kenar / ızgara yakalaması yine
+imlece göre çalışır ve yakalanan noktaya tam oturur. `minicad_drag_relative` (varsayılan açık;
+Ayarlar → Pivot) kapatılırsa eski davranış.
+
 **Pivot yönelimi (v0.38.0, `draw_orient.py`;** kullanıcı: "nokta(lar)ı oynatırken pivota
 Transform Orientations seçenekleri"):
 - Global, Yerel (düzenlenen / etkin obje), Normal (noktada teğet = X, düzlem normali = Z; köşede
@@ -1424,7 +1432,7 @@ yerine görüş alanında çekilen çizgiyle kesişim noktasını anında bölen
 **Sahne ayarları:** `minicad_grid_snap`, `minicad_grid_alpha`, `minicad_draw_target`,
 `minicad_look_at`, `minicad_pick_plane`, `minicad_auto_constraints`,
 `minicad_show_constraints`, `minicad_snap_points`, `minicad_snap_edges`,
-`minicad_snap_guides`, `minicad_snap_radius` (v0.37.0), `minicad_orient` (v0.38.0).
+`minicad_snap_guides`, `minicad_snap_radius` (v0.37.0), `minicad_orient` (v0.38.0), `minicad_drag_relative` (v0.39.0).
 
 ---
 
@@ -1597,7 +1605,7 @@ Betiğin yaptıkları:
 | tools/bpy_health_check.py | GERÇEK Blender + OCC: fillet çok büyük → en büyük ölçü önerisi → uygulanır; büyük fillet uyarısı; çakışık yüzlü boolean → aracı kaydır; etkisiz boolean; yakın uç, kenar ortası uç, sıfır boy nokta düzeltmeleri; açık kabuk işaretleri; isteğe bağlı Öneriler PNG'si |
 | t79 | Delik hesapları: Pappus hacmi (düz, kör uçlu, düz dip, havşa başlı, havşalı), profil yüzeyin üstünden başlar, geçersiz değerler, ISO tabloları, birim ölçeği, açıklama |
 | tools/bpy_hole_check.py | GERÇEK Blender + OCC: her delik türünde çıkan hacim = analitik; iki delik; yatay delik; ağza pah; hatalı havşa; ön ayarlar (M8); yakalama adayları; yanı delen delik → içeri kaydır; hatalı delik önerisi; isteğe bağlı Delik penceresi PNG'si |
-| t84 | Tutamaç türleri (Otomatik / Vektör / Hizalı / Serbest / geçiş, doğru ⇄ eğri, sürüklemede yeniden hesap, Otomatik → Hizalı, V menüsü, Bitir ve Taslağa al), pivot yönelimleri (virgül, Normal, ok ile ve X X ile eksen, Shift+X X düzlem, yazıya tık, menü), Kes (Shift+K, farklı derinlik, daire: iki yay / tek nokta, tıkla–tıkla, Esc, 15°, kaydedilmiş eğriye düğüm, aynı parçaya iki kesim) |
+| t84 | Tutamaç türleri (Otomatik / Vektör / Hizalı / Serbest / geçiş, doğru ⇄ eğri, sürüklemede yeniden hesap, Otomatik → Hizalı, V menüsü, Bitir ve Taslağa al), pivot yönelimleri (virgül, Normal, ok ile ve X X ile eksen, Shift+X X düzlem, yazıya tık, menü), Kes (Shift+K, farklı derinlik, daire: iki yay / tek nokta, tıkla–tıkla, Esc, 15°, kaydedilmiş eğriye düğüm, aynı parçaya iki kesim), göreli sürükleme (v0.39.0: nokta, tutamaç, X kilidi, ayar kapalı) |
 | t83 | Yakalama denetimi ve nokta seçimi (v0.37.0): uç mıknatısı (yarıçap ayarı, ızgaraya karşı), F5–F8, yakalama çubuğu, sürüklerken I, Seç'te kutu / Shift / tık, çoklu sürükleme ve geri alma, Birleştir (ilkine / sonuncuya / ortada), çizgi kapanması ve sıfır boylu parça, boş taslakta Blender'a geçiş, şerit MERGE menüsü ve yakalama düğmeleri |
 | t82 | Diş hesapları: standartlar, bütün ölçülerde profil adıma sığar (boşluk 0 / 0.1P / 0.2P), aşırı boşluk reddi, ofset yönleri, sivri tepe ilmek temizliği, yuvarlak / özel / testere profili, matkap ve kavrama, geçme payları, Pappus, baş / somun / boy tabloları, ağız pahı ve havşa üstü pay |
 | tools/bpy_thread_check.py | GERÇEK Blender + OCC: modellenmiş dişli delikler (kör / geçen, 10 standart, eğriden özel profil, sol el 2 ağız, ağız pahı), uyumlu vida ve somun (yer, boy, delikle birlikte değişme, boşluk / genleşme), bağımsız başlar / yuvalar, vidaya delik, STEP, isteğe bağlı pencere PNG'leri (`... <mini_cad üstü> <çıktı klasörü>`) |
@@ -1939,3 +1947,7 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   Çizim düzlemi (virgül, pivot yazısı, menü; X X ile yönelimde eksen). Kes (Shift+K):
   görünümde çekilen çizgi ekranda kestiği taslak eğrilerini o noktada böler, kaydedilmiş
   eğrilere düğüm ekler. Yeni modüller `handles.py`, `draw_orient.py`, `draw_knife.py`; test t84.
+
+- **0.39.0:** Göreli sürükleme: taslak noktası / tutamacı yanından tutulunca imlecin altına
+  atlamaz, farenin hareketi kadar kayar (hassas düzenleme). Ayarlarda kapatılabilir
+  (`minicad_drag_relative`). Test t84 D.

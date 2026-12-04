@@ -1032,6 +1032,10 @@ def register():
     bpy.types.Scene.minicad_snap_radius = bpy.props.IntProperty(
         name="Uç Mıknatısı (px)", description="İmleç bir uca / noktaya bu kadar piksel "
         "yaklaşınca o uç yakalanır (kenar ve ızgaradan önce gelir)", default=24, min=8, max=80)
+    bpy.types.Scene.minicad_drag_relative = bpy.props.BoolProperty(
+        name="Göreli Sürükleme", description="Taslak noktası / tutamacı imlecin altına atlamaz, "
+        "farenin hareketi kadar kayar (hassas düzenleme). Kapalıyken nokta imlecin altına gelir",
+        default=True)
     bpy.types.Scene.minicad_orient = bpy.props.EnumProperty(
         name="Pivot Yönelimi", description="Taslak noktası sürüklenirken pivot okları ve "
         "X / Y / Z kilitlerinin eksen takımı (virgül: sıradaki)",
@@ -1085,6 +1089,7 @@ def unregister():
         sv.remove(_on_save_pre)
     for name in ("minicad_grid_snap", "minicad_snap_points", "minicad_snap_edges",
                  "minicad_snap_guides", "minicad_snap_radius", "minicad_orient",
+                 "minicad_drag_relative",
                  "minicad_grid_alpha",
                  "minicad_grid_fade",
                  "minicad_grid_size", "minicad_draw_target",

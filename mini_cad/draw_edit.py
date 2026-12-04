@@ -104,12 +104,29 @@ class EditMixin:
                                      for sg in st["segs"]],
                             "pos": np.asarray(pos, dtype=np.float64).copy(),
                             "plane": base.moved(pos), "event": (mx, my),
+                            "grab": self._grab_offset(base.moved(pos), pos, mx, my),
                             "multi": multi, "origs": origs,
                             "mpos": {k: np.asarray(self._item_pos(k), dtype=np.float64).copy()
                                      for k in multi}}
             self.area.tag_redraw()
             return True
         return False
+
+    def _grab_offset(self, plane, pos, mx, my):
+        """v0.39.0: göreli sürükleme — basılan yer ile noktanın farkı (düzlemde). Nokta
+        imlecin altına atlamaz, farenin hareketi kadar kayar. Ayar kapalıysa sıfır."""
+        try:
+            import bpy
+            if not getattr(bpy.context.scene, "minicad_drag_relative", True):
+                return None
+            ro, rd = self._ray(mx, my)
+            hit = plane.ray_hit(ro, rd)
+        except Exception:
+            return None
+        if hit is None:
+            return None
+        off = np.asarray(hit, dtype=np.float64) - np.asarray(pos, dtype=np.float64)
+        return off if float(np.linalg.norm(off)) > 1e-12 else None
 
     def _item_pos(self, key):
         try:
@@ -365,6 +382,8 @@ class EditMixin:
             bb = float(np.dot(rdn, ax))
             den = 1.0 - bb * bb
             t = float(np.dot(w0, ax) - bb * np.dot(w0, rdn)) / den if den > 1e-9 else 0.0
+            if d.get("grab") is not None:          # göreli: basılan yerin eksendeki payı
+                t -= float(np.dot(d["grab"], ax))
             typed = self._signed_len(self.typed[0]) if self.typed[0] else None
             snap = None if (typed is not None or no_snap) else \
                 self._point_snap_excluding(mx, my, ro, rd, self._drag_own())
@@ -393,6 +412,9 @@ class EditMixin:
                 else plane.ray_hit(ro, rd)
             if new is None:
                 return
+            if d.get("grab") is not None:          # göreli: imlecin altına atlamaz
+                off = d["grab"] - plane.n * float(np.dot(d["grab"], plane.n))
+                new = np.asarray(new, dtype=np.float64) - off
             anc = self._dim_anchor()
             v0 = parse_length(self.typed[0]) if self.typed[0] else None
             v1 = parse_angle(self.typed[1]) if self.typed[1] else None

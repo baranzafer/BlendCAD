@@ -235,4 +235,42 @@ xs = [round(float(co(0, i)[0]), 6) for i in range(len(cu.splines[0].bezier_point
 check(xs == [0.0, 1.0, 2.5, 3.0, 4.0], f"aynı parçaya iki kesim de doğru yerde: {xs}")
 r = op._knife_apply(ctx, px((6, 1)), px((6, -1)))
 check(r == (0, 0), "kesişim yoksa değişiklik yok")
+print("D) v0.39.0: göreli sürükleme (nokta / tutamaç imlecin altına atlamaz)")
+reset()
+ctx.scene.minicad_snap_points = ctx.scene.minicad_snap_edges = False
+line((0, 0), (2, 0), (2, 2))
+op._set_tool(ctx, "SELECT"); op.msel = []
+p0 = px((2, 0))
+a = (p0[0] + 6, p0[1] + 5)                       # noktanın 8 px yanından tut
+press_px("MOUSEMOVE", *a, val="NOTHING"); press_px("LEFTMOUSE", *a)
+press_px("MOUSEMOVE", a[0] + 3, a[1], val="NOTHING")      # 4 px eşiği altında: kımıldamaz
+check(np.allclose(node(0, 1), (2, 0, 0)), "eşik altında yerinde")
+press_px("MOUSEMOVE", a[0] + 5, a[1], val="NOTHING")
+check(np.allclose(node(0, 1), (2.1, 0, 0)), f"5 px kaydırma = 0.1 (atlama yok): {np.round(node(0, 1), 3)}")
+press_px("LEFTMOUSE", a[0] + 5, a[1], val="RELEASE")
+# tutamaç da göreli
+op.msel = [("pt", 0, 1, 0)]; op._set_handles(ctx, "FREE"); op.msel = []; op.sk_sel = None   # pivot oku araya girmesin
+h0 = np.asarray(op.sketch[0]["segs"][1]["p"][1]).copy(); hp = px(h0)
+press_px("MOUSEMOVE", hp[0] + 5, hp[1] - 4, val="NOTHING"); press_px("LEFTMOUSE", hp[0] + 5, hp[1] - 4)
+press_px("MOUSEMOVE", hp[0] + 5, hp[1] + 6, val="NOTHING")
+press_px("LEFTMOUSE", hp[0] + 5, hp[1] + 6, val="RELEASE")
+check(np.allclose(op.sketch[0]["segs"][1]["p"][1], h0 + np.array([0, 0.2, 0])) and
+      np.allclose(node(0, 1), (2.1, 0, 0)), "tutamaç 10 px = 0.2 kaydı, nokta yerinde")
+op.sk_sel = None
+# X kilidinde de göreli
+press_px("MOUSEMOVE", *a, val="NOTHING")
+p1 = px(node(0, 1)); a = (p1[0] + 4, p1[1] + 6)
+press_px("MOUSEMOVE", *a, val="NOTHING"); press_px("LEFTMOUSE", *a)
+press_px("MOUSEMOVE", a[0] + 10, a[1], val="NOTHING"); key("X")
+press_px("MOUSEMOVE", a[0] + 10, a[1] + 30, val="NOTHING")
+press_px("LEFTMOUSE", a[0] + 10, a[1] + 30, val="RELEASE")
+check(np.allclose(node(0, 1), (2.3, 0, 0)), f"X kilidinde 10 px = 0.2: {np.round(node(0, 1), 3)}")
+# kapalıyken eski davranış: imlecin altına gelir
+ctx.scene.minicad_drag_relative = False
+p1 = px(node(0, 1)); a = (p1[0] + 6, p1[1] + 5)
+press_px("MOUSEMOVE", *a, val="NOTHING"); press_px("LEFTMOUSE", *a)
+press_px("MOUSEMOVE", a[0] + 5, a[1], val="NOTHING")
+press_px("LEFTMOUSE", a[0] + 5, a[1], val="RELEASE")
+check(np.allclose(node(0, 1), (2.3 + 0.22, 0.1, 0)), f"ayar kapalı: imlecin altına ({np.round(node(0, 1), 3)})")
+ctx.scene.minicad_drag_relative = True
 print("SONUÇ: t84 tamam")

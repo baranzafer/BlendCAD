@@ -444,6 +444,8 @@ def settings(ui, ctx):
     if hasattr(sc, "minicad_orient"):
         ui.section("Pivot")
         ui.prop(sc, "minicad_orient")
+        if hasattr(sc, "minicad_drag_relative"):
+            ui.prop(sc, "minicad_drag_relative", style="check")
         ui.label("Virgül (,): sıradaki yönelim · sürüklerken X X: yönelimde eksen", "dim")
     ui.section("Izgara")
     for n in ("minicad_grid_alpha", "minicad_grid_fade", "minicad_grid_size"):

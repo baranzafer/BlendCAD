@@ -279,6 +279,8 @@ class MINICAD_PT_select(_Sub, bpy.types.Panel):
                 box.prop(context.scene, "minicad_snap_radius")
             if hasattr(context.scene, "minicad_orient"):
                 box.prop(context.scene, "minicad_orient")
+            if hasattr(context.scene, "minicad_drag_relative"):
+                box.prop(context.scene, "minicad_drag_relative")
             box.prop(context.scene, "minicad_grid_alpha", slider=True)
             if hasattr(context.scene, "minicad_grid_fade"):
                 box.prop(context.scene, "minicad_grid_fade", slider=True)
