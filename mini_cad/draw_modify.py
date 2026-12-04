@@ -29,6 +29,8 @@ MOD_HELP = {
     "TRIM": "Kırp: parçanın üzerine gel, tıkla (sürükleyerek çoklu) · Shift: Uzat",
     "EXTEND": "Uzat: nesnenin ucuna yakın gel, tıkla · Shift: Kırp",
     "SPLIT": "Böl: nesneyi kesişim noktasından ikiye ayır",
+    "KNIFE": "Kes: çizgi çek (basılı sürükle ya da tıkla–tıkla) · ekranda kestiği eğriler "
+             "bölünür · Shift: 15° · sağ tık / Esc: vazgeç",
     "OFFSET": "Ötele: çizgiye tıkla (Shift+tık: tek nesne) · mesafe yaz ya da fareyle ver · "
               "tık / Enter",
     "FILLET2D": "Köşe yuvarla: yarıçap yaz · köşeye tıkla",

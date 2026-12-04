@@ -441,6 +441,10 @@ def settings(ui, ctx):
         ui.prop(sc, "minicad_snap_radius")
         ui.label("F5 nokta · F6 kenar · F7 kılavuz · I ızgara · F8 hepsi · Ctrl: geçici yok",
                  "dim")
+    if hasattr(sc, "minicad_orient"):
+        ui.section("Pivot")
+        ui.prop(sc, "minicad_orient")
+        ui.label("Virgül (,): sıradaki yönelim · sürüklerken X X: yönelimde eksen", "dim")
     ui.section("Izgara")
     for n in ("minicad_grid_alpha", "minicad_grid_fade", "minicad_grid_size"):
         if hasattr(sc, n):

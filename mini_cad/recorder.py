@@ -315,7 +315,8 @@ def _tool_lines():
             out.append(f"Yakalama türleri · nokta={getattr(op, 'snap_pts', None)} kenar="
                        f"{getattr(op, 'snap_edges', None)} kılavuz={getattr(op, 'snap_guides', None)} "
                        f"ızgara={op.grid_on} · mıknatıs={op._magnet_px():.0f}px · seçili noktalar="
-                       f"{getattr(op, 'msel', None)}")
+                       f"{getattr(op, 'msel', None)} · pivot "
+                       f"{getattr(bpy.context.scene, 'minicad_orient', '?')}")
     except Exception as e:
         out.append(f"Çiz durumu okunamadı: {e}")
     try:

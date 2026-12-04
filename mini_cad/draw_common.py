@@ -472,8 +472,9 @@ def _move_node(segs, j, new, cyclic):
         if sg["kind"] == "line":
             _line_thirds(sg)
 
-def _move_handle(segs, k, w, new, cyclic, orig):
-    """Eğri tutamacını taşır; birleşim pürüzsüzse karşı tutamaç hizalı kalır (boyu korunur)."""
+def _move_handle(segs, k, w, new, cyclic, orig, mode=None):
+    """Eğri tutamacını taşır; birleşim pürüzsüzse karşı tutamaç hizalı kalır (boyu korunur).
+    v0.38.0 mode: "aligned" karşı tutamaç her zaman hizalanır, "free" hiç dokunulmaz."""
     n = len(segs)
     P = list(segs[k]["p"])
     P[w] = np.array(new)
@@ -485,14 +486,15 @@ def _move_handle(segs, k, w, new, cyclic, orig):
     else:
         ok = k < n - 1 or cyclic
         k2, w2 = (k + 1) % n, 1
-    if not ok or k2 == k or segs[k2]["kind"] == "line":
+    if mode == "free" or not ok or k2 == k or segs[k2]["kind"] == "line":
         return
     o_this = np.array(orig[k]["p"][w]) - np.array(node)
     o_other = np.array(orig[k2]["p"][w2]) - np.array(node)
     L1, L2 = float(np.linalg.norm(o_this)), float(np.linalg.norm(o_other))
     if L1 < 1e-12 or L2 < 1e-12:
         return
-    if float(np.dot(o_this / L1, -o_other / L2)) < math.cos(math.radians(1.0)):
+    if mode != "aligned" and \
+            float(np.dot(o_this / L1, -o_other / L2)) < math.cos(math.radians(1.0)):
         return                                   # köşe: karşı tutamaç serbest
     dnew = np.array(new) - np.array(node)
     Ln = float(np.linalg.norm(dnew))
@@ -524,7 +526,8 @@ TOOL_KEYS = {"W": "SELECT", "L": "LINE", "E": "ARC3", "M": "CARC", "O": "CIRCLE"
 XFORM_TOOLS = {"MOVE", "COPY", "ROTATE", "SCALE", "STRETCH", "RPAT", "CPAT", "MIRROR"}
 
 # Taslak üzerinde çalışan bütün araçlar (Değiştir + Düzenle / Desen)
-MODIFY_TOOLS = {"TRIM", "EXTEND", "SPLIT", "OFFSET", "FILLET2D", "CHAMFER2D", "DELETE"} | XFORM_TOOLS | \
+MODIFY_TOOLS = {"TRIM", "EXTEND", "SPLIT", "KNIFE", "OFFSET", "FILLET2D", "CHAMFER2D",
+                "DELETE"} | XFORM_TOOLS | \
     {"CIRCT", "PROJECT", "EDITSK"}
 
 FIELDS = {"CIRCLE": ("Yarıçap", None), "RECT": ("Genişlik", "Yükseklik"),

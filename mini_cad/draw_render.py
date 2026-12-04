@@ -197,6 +197,7 @@ class RenderMixin:
                 self._txt_draw2d(region)
                 self._draw_sketch2d(region)
                 self._draw_select2d(region)
+                self._draw_knife2d(region)
                 self._jn_draw2d(region)
                 self._draw_pivot(region)
                 self._draw_track2d(region)

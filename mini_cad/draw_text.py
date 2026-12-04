@@ -27,8 +27,16 @@ def _token():
     return -1000 - next(_TOKENS)
 
 
+HTYPES = ("FREE", "ALIGNED", "AUTO", "VECTOR")
+
+
+def _types(b):
+    """Bezier noktasının (sol, sağ) tutamaç türü."""
+    return (getattr(b, "handle_left_type", None), getattr(b, "handle_right_type", None))
+
+
 def segs_from_bezier(pts, cyclic):
-    """[(co, hl, hr)] dünya noktalarından taslak segmentleri (doğru / yay / eğri)."""
+    """[(co, hl, hr[, tl, tr])] dünya noktalarından taslak segmentleri (doğru / yay / eğri)."""
     n = len(pts)
     m = n if cyclic else n - 1
     segs = []
@@ -45,6 +53,12 @@ def segs_from_bezier(pts, cyclic):
             segs.append({"kind": "arc", "p": tuple(P)})
         else:
             segs.append({"kind": "curve", "p": tuple(P), "grp": g})
+        sg = segs[-1]
+        if sg["kind"] != "line" and len(a) >= 5:      # v0.38.0: tutamaç türleri korunur
+            if a[4] in HTYPES:
+                sg["h0"] = a[4]
+            if b[3] in HTYPES:
+                sg["h3"] = b[3]
     if cyclic and segs:
         segs[-1]["p"] = tuple(segs[-1]["p"][:3]) + (segs[0]["p"][0],)
     return segs
@@ -186,7 +200,7 @@ class TextMixin:
         sp = sps[si]
         mw = ob.matrix_world
         pts = [tuple(np.array(mw @ v, dtype=np.float64) for v in (b.co, b.handle_left,
-                                                                  b.handle_right))
+                                                                  b.handle_right)) + _types(b)
                for b in sp.bezier_points]
         cyc = bool(sp.use_cyclic_u)
         segs = segs_from_bezier(pts, cyc)
@@ -229,8 +243,8 @@ class TextMixin:
         for i in idx:
             sp = sps[i]
             pts = [tuple(np.array(mw @ v, dtype=np.float64) for v in (b.co, b.handle_left,
-                                                                      b.handle_right))
-                   for b in sp.bezier_points]
+                                                                      b.handle_right)) +
+                   _types(b) for b in sp.bezier_points]
             cyc = bool(sp.use_cyclic_u)
             segs = segs_from_bezier(pts, cyc)
             if segs:

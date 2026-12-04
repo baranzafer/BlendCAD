@@ -43,6 +43,7 @@ MODIFY_TOOLS = [
     ("TRIM", "Kırp: parçayı en yakın kesişimler arasında sil (sürükle: çoklu, Shift: Uzat)", "B"),
     ("EXTEND", "Uzat: ucu en yakın sınıra uzat (Shift: Kırp)", ""),
     ("SPLIT", "Böl: nesneyi kesişimde ikiye ayır", ""),
+    ("KNIFE", "Kes: görünümde çizgi çek, kestiği eğriler bölünür", "Shift+K"),
     ("OFFSET", "Ötele: çizgiye tıkla, mesafe ver (Shift+tık: tek nesne)", ""),
     ("FILLET2D", "Köşe yuvarla: yarıçap yaz, köşeye tıkla", ""),
     ("CHAMFER2D", "Pah: mesafe yaz (Tab: 2. mesafe), köşeye tıkla", ""),
@@ -306,6 +307,10 @@ def icon_lines(name):
     if name == "SPLIT":
         return P([(-0.85, -0.3), (-0.12, -0.3)]) + P([(0.12, -0.3), (0.85, -0.3)]) + \
             P([(0.0, -0.85), (0.0, 0.25)]) + _dot(-0.12, -0.3) + _dot(0.12, -0.3)
+    if name == "KNIFE":                       # v0.38.0: bıçak + kesilen eğri
+        return P([(-0.85, -0.55), (-0.3, -0.55)]) + P([(0.3, -0.55), (0.85, -0.55)]) + \
+            P([(-0.35, 0.85), (0.35, -0.85)]) + P([(-0.35, 0.85), (-0.05, 0.85), (0.15, 0.36)]) + \
+            _dot(0.12, -0.55)
     if name == "OFFSET":
         return P(_arc(0.15, -0.15, 0.55, math.pi / 2, math.pi)) + \
             P([(-0.4, -0.15), (-0.4, -0.85)]) + P([(0.15, 0.4), (0.85, 0.4)]) + \

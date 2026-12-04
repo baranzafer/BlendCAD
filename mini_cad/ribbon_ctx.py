@@ -435,6 +435,7 @@ def _sketch_menu(t):
         _I("del", "Sil", tool("DELETE"), "DELETE", "Del"),
         _I("trim", "Kırp (bu parça)", tool("TRIM"), "TRIM", "B"),
         _I("split", "Böl", tool("SPLIT"), "SPLIT"),
+        _I("knife", "Kes (çizgiyle böl)", tool("KNIFE"), "KNIFE", "Shift+K"),
         _I("ext", "Uzat", tool("EXTEND"), "EXTEND"),
         _I("ofs", "Ötele", tool("OFFSET"), "OFFSET"),
         SEP,
@@ -453,30 +454,33 @@ def _sketch_menu(t):
 
 
 def _merge_menu(t):
-    """v0.37.0: Seç aracında 2+ taslak noktası seçiliyken sağ tık: Birleştir."""
+    """v0.37.0: Seç aracında seçili taslak noktalarına sağ tık: Birleştir; v0.38.0: tutamaç
+    türü ve pivot yönelimi de burada."""
     op = ra.draw_op()
-    if op is None or len(op._msel_valid()) < 2:
+    if op is None or not (len(op._msel_valid()) >= 2 or op._ht_nodes()):
         return None
 
-    def go(mode):
+    def go(ident):
         def f():
             o = ra.draw_op()
             if o is None:
                 return
-            if mode == "CLEAR":
-                o.msel, o.sk_sel = [], None
-                o._status(bpy.context, "Seçim bırakıldı")
-            else:
-                o._merge_points(bpy.context, mode)
+            o._selmenu_run(bpy.context, ident)
             ra._after(bpy.context, o)
         return f
-    items = [{"head": "Birleştir"}]
-    for ident, label in op._merge_items():
-        if ident == "CLEAR":
-            items.append(SEP)
-        items.append(_I("m_" + ident, label, go(ident),
-                        "CLOSE" if ident == "CLEAR" else "COINCIDENT"))
-    return f"Taslak noktaları · {len(op.msel)} seçili", "POINT", items
+    icons = {"Tutamaç türü": "CV", "Birleştir": "COINCIDENT", "Pivot yönelimi": "MOVE"}
+    items, sec0 = [], None
+    for ident, label, sec in op._selmenu_items():
+        if sec != sec0:
+            if items:
+                items.append(SEP)
+            if sec:
+                items.append({"head": sec})
+            sec0 = sec
+        on = label.endswith(" ✓")
+        items.append(_I("m_" + ident, label[:-2] if on else label, go(ident),
+                        "CLOSE" if ident == "CLEAR" else icons.get(sec, "POINT"), check=on))
+    return f"Taslak noktaları · {max(len(op.msel), 1)} seçili", "POINT", items
 
 
 def _edge_menu(t):

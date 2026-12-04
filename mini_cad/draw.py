@@ -84,6 +84,8 @@ from .draw_text import TextMixin
 from .draw_skcons import SketchConsMixin
 from .draw_snapctl import SnapCtlMixin
 from .draw_select import SelectMixin
+from .draw_orient import ORIENTS, OrientMixin
+from .draw_knife import KnifeMixin
 from .draw_common import CLICK_SHAPES, MODIFY_TOOLS, PICK_TOOLS, TOOL_CYCLES, XFORM_TOOLS
 
 
@@ -98,7 +100,8 @@ def _opacity_refresh(drawing):
 
 class MINICAD_OT_draw(JunctionMixin, SnapMixin, PlaneMixin, SketchMixin, EditMixin, ConstraintUIMixin, RenderMixin,
                       ModifyMixin, TransformMixin, ShapeMixin, DimMixin, TextMixin,
-                      SketchConsMixin, SnapCtlMixin, SelectMixin, bpy.types.Operator):
+                      SketchConsMixin, SnapCtlMixin, SelectMixin, OrientMixin,
+                      KnifeMixin, bpy.types.Operator):
     bl_idname = "minicad.draw"
 
     bl_label = "Tel Kafes Çiz"
@@ -178,6 +181,7 @@ class MINICAD_OT_draw(JunctionMixin, SnapMixin, PlaneMixin, SketchMixin, EditMix
         self.grid_on = bool(getattr(sc, "minicad_grid_snap", True))
         self._snapctl_init(sc)           # v0.37: yakalama türleri ve yakalama çubuğu
         self._sel_init()                 # v0.37: Seç aracında çoklu nokta seçimi
+        self._knife_init()               # v0.38.0: Kes aracı
         self.locked = None
         self.hover_plane = None
         self.gmenu = None
@@ -354,6 +358,7 @@ class MINICAD_OT_draw(JunctionMixin, SnapMixin, PlaneMixin, SketchMixin, EditMix
             self.snap_kind = None
         if tool != "SELECT":
             self.msel, self.sbox, self.smenu = [], None, None
+        self.knife = None
         self.tool = tool
         self.c_refs, self.c_hover = [], None
         self.typed, self.field = ["", ""], 0
@@ -531,6 +536,16 @@ class MINICAD_OT_draw(JunctionMixin, SnapMixin, PlaneMixin, SketchMixin, EditMix
             return {"PASS_THROUGH"}          # v0.28.0: fare BlendCAD şeridinde: olay şeridin
         if press and getattr(self, "txt", None) is None and self._snap_key(context, event):
             return {"RUNNING_MODAL"}          # v0.37: F5–F8 (sürüklerken I): yakalama türleri
+        if press and event.type == "COMMA" and not (event.ctrl or event.alt) and \
+                self.sk_drag is None and getattr(self, "txt", None) is None and \
+                not self.typed[self.field] and self.phase == "DRAW":
+            self._status(context, self._orient_cycle(context, -1 if event.shift else 1))
+            self.area.tag_redraw()            # v0.38.0: pivot yönelimi (virgül)
+            return {"RUNNING_MODAL"}
+        if self.knife is not None or (self.tool == "KNIFE" and inside and self.phase == "DRAW"):
+            r = self._knife_event(context, event, mx, my, press)   # v0.38.0: Kes
+            if r is not None:
+                return r
         if event.type == "ESC" and press and (self.smenu is not None or self.sbox is not None):
             self.smenu = self.sbox = None     # v0.37: birleştir menüsü / kutu: Esc kapatır
             self.area.tag_redraw()
@@ -781,6 +796,10 @@ class MINICAD_OT_draw(JunctionMixin, SnapMixin, PlaneMixin, SketchMixin, EditMix
                 self._set_tool(context, "TARC")
                 self._refresh(context)
                 return {"RUNNING_MODAL"}
+            if event.type == "K" and event.shift:      # v0.38.0: Kes (bıçak)
+                self._set_tool(context, "KNIFE")
+                self._refresh(context)
+                return {"RUNNING_MODAL"}
             if event.type in TOOL_KEYS:
                 tool = TOOL_KEYS[event.type]
                 cyc = TOOL_CYCLES.get(event.type)
@@ -1013,6 +1032,10 @@ def register():
     bpy.types.Scene.minicad_snap_radius = bpy.props.IntProperty(
         name="Uç Mıknatısı (px)", description="İmleç bir uca / noktaya bu kadar piksel "
         "yaklaşınca o uç yakalanır (kenar ve ızgaradan önce gelir)", default=24, min=8, max=80)
+    bpy.types.Scene.minicad_orient = bpy.props.EnumProperty(
+        name="Pivot Yönelimi", description="Taslak noktası sürüklenirken pivot okları ve "
+        "X / Y / Z kilitlerinin eksen takımı (virgül: sıradaki)",
+        items=[(k, n, "") for k, n in ORIENTS], default="GLOBAL")
     bpy.types.Scene.minicad_draw_target = bpy.props.EnumProperty(
         name="Çizim Hedefi", description="Bitir'e basınca taslak nereye kaydedilsin",
         items=[("ACTIVE", "Mevcut eğri", "Aktif / son kullanılan eğri objesine yeni spline "
@@ -1061,7 +1084,8 @@ def unregister():
     if sv is not None and _on_save_pre in sv:
         sv.remove(_on_save_pre)
     for name in ("minicad_grid_snap", "minicad_snap_points", "minicad_snap_edges",
-                 "minicad_snap_guides", "minicad_snap_radius", "minicad_grid_alpha",
+                 "minicad_snap_guides", "minicad_snap_radius", "minicad_orient",
+                 "minicad_grid_alpha",
                  "minicad_grid_fade",
                  "minicad_grid_size", "minicad_draw_target",
                  "minicad_look_at",

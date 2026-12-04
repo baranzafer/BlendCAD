@@ -14,6 +14,8 @@ import math
 import numpy as np
 
 from . import constraints
+from . import handles as hd
+from .draw_orient import ORIENTS
 from .draw_common import (
     COL_ACTIVE, COL_GUIDE, COL_TEXT, _dashed, _marker, _move_node, _poly, _project, _rect, _text,
 )
@@ -71,18 +73,25 @@ class SelectMixin:
             return self._sbox_event(context, event, mx, my, press)
         if self.sk_drag is not None or not self.sketch:
             return None
-        if event.type == "RIGHTMOUSE" and press and len(self._msel_valid()) >= 2:
+        if event.type == "RIGHTMOUSE" and press and self._selmenu_here(mx, my):
             if self._skc_at(mx, my) is not None or constraints.glyph_at(mx, my) is not None:
                 return None                      # kısıt simgesi: eskisi gibi (sil / menü)
             self._smenu_open(mx, my)
+            self._rc_eat = True
             self.area.tag_redraw()
             return {"RUNNING_MODAL"}
-        if event.type == "RIGHTMOUSE" and not press and len(self.msel) >= 2:
+        if event.type == "RIGHTMOUSE" and not press and getattr(self, "_rc_eat", False):
+            self._rc_eat = False
+            return {"RUNNING_MODAL"}
+        if event.type == "V" and press and not (event.ctrl or event.alt or event.shift) and \
+                self._ht_nodes():                # v0.38.0: Blender gibi V: tutamaç türü
+            self._smenu_open(mx, my)
+            self.area.tag_redraw()
             return {"RUNNING_MODAL"}
         if event.type != "LEFTMOUSE" or not press or self.gmenu is not None:
             return None
-        if self._pivot_hit(mx, my) is not None:
-            return None                          # pivot oku: eksende taşı (draw_edit)
+        if self._pivot_hit(mx, my) is not None or self._orient_label_hit(mx, my):
+            return None                          # pivot oku / yönelim yazısı (draw_edit)
         h = self._sketch_hit(mx, my)
         if h is not None and h[0][0] == "pt":
             key = h[0]
@@ -165,14 +174,47 @@ class SelectMixin:
         except Exception:
             pass
 
+    def _ht_nodes(self):
+        """Tutamaç türü uygulanacak düğümler: [(çizgi, düğüm)] (seçili noktalar; yoksa seçili
+        nokta / tutamacın noktası)."""
+        out = []
+        for k in self._msel_valid():
+            out.append((k[1], k[2]))
+        k = self.sk_sel
+        if not out and k is not None and k[1] < len(self.sketch):
+            if k[0] == "pt" and k[2] < self._node_count(k[1]):
+                out.append((k[1], k[2]))
+            elif k[0] == "h" and k[2] < len(self.sketch[k[1]]["segs"]):
+                j = k[2] if k[3] == 1 else k[2] + 1
+                if self.sketch[k[1]]["cyclic"]:
+                    j %= self._node_count(k[1])
+                out.append((k[1], j))
+        return out
+
+    def _selmenu_here(self, mx, my):
+        """Sağ tık seçim menüsünü açar mı: 2+ nokta seçiliyse her yerde, tek seçimde o
+        noktanın (ya da tutamacının) üstünde."""
+        if len(self._msel_valid()) >= 2:
+            return True
+        nodes = self._ht_nodes()
+        if len(nodes) != 1:
+            return False
+        h = self._sketch_hit(mx, my)
+        if h is None:
+            return False
+        k = h[0]
+        if k[0] == "pt":
+            return (k[1], k[2]) == nodes[0]
+        return k == self.sk_sel
+
     def _msel_msg(self):
         n = len(self._msel_valid())
         if n == 0:
             return "Seçim yok"
         if n == 1:
             return "1 nokta seçili · Shift+tık / kutu: ekle · sürükle: taşı"
-        return (f"{n} nokta seçili · sürükle: birlikte taşı · sağ tık: birleştir · "
-                "Esc: seçimi bırak")
+        return (f"{n} nokta seçili · sürükle: birlikte taşı · sağ tık: birleştir / tutamaç · "
+                "V: tutamaç türü · Esc: seçimi bırak")
 
     # ------------------------------------------------------------ birleştir menüsü
 
@@ -189,15 +231,82 @@ class SelectMixin:
         items.append(("CLEAR", "Seçimi bırak"))
         return items
 
+    def _selmenu_items(self):
+        """Seçim menüsü: [(kimlik, etiket, bölüm)]. Bölümler: Birleştir (2+ nokta), Tutamaç
+        türü, Pivot yönelimi; sonda Seçimi bırak."""
+        out = []
+        if len(self._msel_valid()) >= 2:
+            for ident, label in self._merge_items():
+                if ident != "CLEAR":
+                    out.append((ident, label, "Birleştir"))
+        nodes = self._ht_nodes()
+        if nodes:
+            cur = {hd.node_type(self.sketch[si]["segs"], self.sketch[si]["cyclic"], j)
+                   for si, j in nodes}
+            for t in hd.TYPES:
+                out.append(("HT_" + t, hd.LABELS[t] + (" ✓" if cur == {t} else ""),
+                            "Tutamaç türü"))
+            out.append(("HT_TOGGLE", "Serbest ⇄ Hizalı", "Tutamaç türü"))
+        o = self._orient()
+        for ident, name in ORIENTS:
+            out.append(("OR_" + ident, name + (" ✓" if ident == o else ""), "Pivot yönelimi"))
+        out.append(("CLEAR", "Seçimi bırak", ""))
+        return out
+
+    def _selmenu_run(self, context, ident):
+        """Seçim menüsündeki işlem (şerit menüsü de bunu çağırır)."""
+        if ident == "CLEAR":
+            self.msel, self.sk_sel = [], None
+            self._status(context, "Seçim bırakıldı")
+            return True
+        if ident.startswith("OR_"):
+            self._status(context, self._orient_set(context, ident[3:]))
+            return True
+        if ident.startswith("HT_"):
+            return self._set_handles(context, ident[3:])
+        return self._merge_points(context, ident)
+
+    def _set_handles(self, context, typ):
+        """v0.38.0: seçili noktaların tutamaç türü (FREE / ALIGNED / AUTO / VECTOR / TOGGLE)."""
+        nodes = self._ht_nodes()
+        if not nodes:
+            self._status(context, "Tutamaç türü: önce nokta seç")
+            return False
+        by = {}
+        for si, j in nodes:
+            by.setdefault(si, []).append(j)
+        new = list(self.sketch)
+        last = None
+        for si, js in by.items():
+            st = self.sketch[si]
+            segs = [dict(sg, p=tuple(np.array(q) for q in sg["p"])) for sg in st["segs"]]
+            for j in js:
+                if typ == "TOGGLE":
+                    last = hd.toggle_free_align(segs, st["cyclic"], j)
+                else:
+                    hd.set_type(segs, st["cyclic"], j, typ)
+                    last = typ
+            new[si] = dict(st, segs=segs)
+        self.sketch = new
+        self.dirty = True
+        if getattr(self, "skc", None):
+            self._sk_solve()
+        name = hd.LABELS.get(last, last)
+        self._status(context, f"Tutamaç türü: {name} ({len(nodes)} nokta) · Bitir (Ctrl+Enter) "
+                              "ile kaydet")
+        return True
+
     def _smenu_open(self, mx, my):
-        """Birleştir menüsü: şerit açıksa şeridin sağ tık menüsünde, değilse kendi menüsü."""
+        """Seçim menüsü: şerit açıksa şeridin sağ tık menüsünde, değilse kendi menüsü."""
         try:
             from . import ribbon_ctx, ribbon_state
             if ribbon_state.is_running() and ribbon_ctx.open_menu({"kind": "MERGE"}, mx, my):
                 return
         except Exception:
             pass
-        self.smenu = {"x": mx, "y": my, "items": self._merge_items(), "hover": None}
+        self.smenu = {"x": mx, "y": my, "hover": None,
+                      "items": [(i, (f"{sec}: " if sec else "") + lab)
+                                for i, lab, sec in self._selmenu_items()]}
 
     def _merge_hover(self):
         """Menüde üzerine gelinen birleştirme türü (önizleme için) ya da None."""
@@ -214,7 +323,7 @@ class SelectMixin:
     def _smenu_rows(self):
         m = self.smenu
         s = self.ui_scale
-        w, h = 236 * s, 22 * s
+        w, h = 290 * s, 22 * s
         x0 = min(m["x"] + 4 * s, max(self.region.width - w - 4 * s, 0))
         top = m["y"] - 4 * s
         rows = []
@@ -237,11 +346,7 @@ class SelectMixin:
             return {"RUNNING_MODAL"} if event.type in {"LEFTMOUSE", "RIGHTMOUSE"} else None
         if event.type == "LEFTMOUSE" and hit is not None:
             self.smenu = None
-            if hit == "CLEAR":
-                self.msel, self.sk_sel = [], None
-                self._status(context, "Seçim bırakıldı")
-            else:
-                self._merge_points(context, hit)
+            self._selmenu_run(context, hit)
             self.area.tag_redraw()
             return {"RUNNING_MODAL"}
         if event.type in {"LEFTMOUSE", "RIGHTMOUSE", "ESC"}:
@@ -377,7 +482,7 @@ class SelectMixin:
             rows, box = self._smenu_rows()
             x0, y0, x1, y1 = box
             _rect(x0, y0, x1, y1, (0.1, 0.1, 0.12, 0.94))
-            _text(x0 + 7 * s, y1 - 14 * s, f"Birleştir · {len(sel)} nokta", COL_ACTIVE,
+            _text(x0 + 7 * s, y1 - 14 * s, f"Seçili noktalar · {max(len(sel), 1)}", COL_ACTIVE,
                   int(10 * s))
             for rx0, ry0, rx1, ry1, ident, label in rows:
                 if m["hover"] == ident:

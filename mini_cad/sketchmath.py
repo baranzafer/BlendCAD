@@ -77,6 +77,10 @@ def seg_tangent(seg, t):
 def seg_sub(seg, t0, t1):
     """Segmentin [t0, t1] parçası. Doğru düz kalır; yazılan uzunluk kısıtı düşer."""
     out = {k: v for k, v in seg.items() if k not in ("p", "auto", "tan_start")}
+    if t0 > 1e-12:
+        out.pop("h0", None)                 # yeni (kesilen) uçta tutamaç türü yok
+    if t1 < 1 - 1e-12:
+        out.pop("h3", None)
     P = _P(seg)
     if seg["kind"] == "line":
         a, b = bez_point(P, t0), bez_point(P, t1)
@@ -106,6 +110,12 @@ def reverse_seg(seg):
     out = dict(seg)
     out["p"] = tuple(reversed(seg["p"]))
     out.pop("tan_start", None)
+    out.pop("h0", None)
+    out.pop("h3", None)
+    if seg.get("h3"):
+        out["h0"] = seg["h3"]
+    if seg.get("h0"):
+        out["h3"] = seg["h0"]
     return out
 
 

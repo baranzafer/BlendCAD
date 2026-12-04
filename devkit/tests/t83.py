@@ -1,4 +1,4 @@
-# v0.37.0: yakalama denetimi (F5–F8, I, yakalama çubuğu, sürüklerken), uç mıknatısı,
+# v0.37.0 (v0.38.0: menüde tutamaç türü ve pivot yönelimi de var): yakalama denetimi (F5–F8, I, yakalama çubuğu, sürüklerken), uç mıknatısı,
 # Seç aracında çoklu nokta seçimi (tık / Shift / kutu), birlikte taşıma ve Birleştir menüsü
 exec(open("t42.py").read().split("def tang():")[0])
 import contextlib
@@ -171,8 +171,9 @@ for p, sh in (((1, 0), False), ((1.6, 0.3), True)):
     op.modal(ctx, ev("MOUSEMOVE", p)); op.modal(ctx, ev("LEFTMOUSE", p, shift=sh)); op.modal(ctx, ev("LEFTMOUSE", p, val="RELEASE", shift=sh))
 check(op.msel == [("pt", 0, 1, 0), ("pt", 1, 0, 0)], f"iki uç seçildi (sırayla): {op.msel}")
 op.modal(ctx, ev("RIGHTMOUSE", (1.5, -1.5))); op.modal(ctx, ev("RIGHTMOUSE", (1.5, -1.5), val="RELEASE"))
-check(op.smenu is not None and [i for i, _ in op.smenu["items"]] == ["TO_LAST", "TO_FIRST", "MID", "CLEAR"],
-      "sağ tık: Birleştir menüsü")
+ids_ = [i for i, _ in op.smenu["items"]] if op.smenu is not None else []
+check(ids_[:3] == ["TO_LAST", "TO_FIRST", "MID"] and ids_[-1] == "CLEAR" and "HT_AUTO" in ids_
+      and "OR_LOCAL" in ids_, f"sağ tık: Birleştir menüsü (+ tutamaç, yönelim) {ids_}")
 rows, box = op._smenu_rows()
 r = rows[0]
 press_px("MOUSEMOVE", (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, val="NOTHING")
@@ -234,12 +235,14 @@ reset()
 line((0, 0), (2, 0)); line((2.6, 0.4), (3, 1))
 op._set_tool(ctx, "SELECT")
 op.msel = [("pt", 0, 1, 0)]
-check(rctx.menu_for({"kind": "MERGE"}) is None, "tek nokta: menü yok")
+m1 = rctx.menu_for({"kind": "MERGE"})
+check(m1 is not None and not any(i.get("id") == "m_MID" for i in m1[2]),
+      "tek nokta: menüde birleştir yok (tutamaç / yönelim var)")
 op.msel = [("pt", 0, 1, 0), ("pt", 1, 0, 0)]
 m = rctx.menu_for({"kind": "MERGE"})
 check(m is not None and "2 seçili" in m[0], f"menü başlığı: {m and m[0]}")
 ids = [i.get("id") for i in m[2] if "id" in i]
-check(ids == ["m_TO_LAST", "m_TO_FIRST", "m_MID", "m_CLEAR"], f"öğeler: {ids}")
+check(ids[:3] == ["m_TO_LAST", "m_TO_FIRST", "m_MID"] and ids[-1] == "m_CLEAR", f"öğeler: {ids}")
 next(i for i in m[2] if i.get("id") == "m_MID")["fn"]()
 check(np.allclose(node(0, 1), (2.3, 0.2, 0)) and np.allclose(node(1, 0), (2.3, 0.2, 0)),
       "Ortada birleştir şeritten çalıştı")

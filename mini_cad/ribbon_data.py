@@ -236,6 +236,11 @@ _MODIFY = [
           ["Uca yakın yerden çizgiye tıkla", "Shift: Kırp'a geç"]),
         B("SPLIT", "SPLIT", "Böl", "Nesneyi kesişim noktasında ikiye ayırır.",
           ["Bölünecek nesneye kesişime yakın tıkla"]),
+        B("KNIFE", "KNIFE", "Kes",
+          "Görünümde çizgi çek: ekranda kestiği her eğri / doğru o noktada bölünür (eğriler "
+          "farklı derinlikte olsa da). Kaydedilmiş eğrilere nokta eklenir.",
+          ["Basılı sürükle ve bırak (ya da tıkla, götür, tıkla)", "Shift: 15° adım",
+           "Sağ tık / Esc: vazgeç"], key="Shift+K"),
         B("OFFSET", "OFFSET", "Ötele", "Çizgiyi verilen mesafede paralel kopyalar.",
           ["Çizgiye tıkla (Shift+tık: tek nesne)", "Mesafeyi fareyle ya da yazarak ver"]),
         B("CORNER", "FILLET2D", "Köşe yuvarla", "Köşeyi yay ile yuvarlar; pah da burada.",

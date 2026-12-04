@@ -268,7 +268,8 @@ class MINICAD_PT_select(_Sub, bpy.types.Panel):
             box.label(text="X/Y/Z eksen kilidi · Shift+X/Y/Z, V düzlem · G geçici zemin")
             box.label(text="Shift+Q düzlem seç · I ızgara · Shift 15°")
             box.label(text="F5 nokta · F6 kenar · F7 kılavuz · F8 tüm yakalama · Ctrl: geçici yok")
-            box.label(text="Seç (W): kutu / Shift+tık çoklu seçim · sağ tık: birleştir")
+            box.label(text="Seç (W): kutu / Shift+tık çoklu seçim · sağ tık: birleştir · V: tutamaç")
+            box.label(text="Virgül: pivot yönelimi · Shift+K: Kes (çizgiyle böl)")
             if hasattr(context.scene, "minicad_snap_radius"):
                 row = box.row(align=True)
                 row.prop(context.scene, "minicad_snap_points", text="Nokta", toggle=True)
@@ -276,6 +277,8 @@ class MINICAD_PT_select(_Sub, bpy.types.Panel):
                 row.prop(context.scene, "minicad_snap_guides", text="Kılavuz", toggle=True)
                 row.prop(context.scene, "minicad_grid_snap", text="Izgara", toggle=True)
                 box.prop(context.scene, "minicad_snap_radius")
+            if hasattr(context.scene, "minicad_orient"):
+                box.prop(context.scene, "minicad_orient")
             box.prop(context.scene, "minicad_grid_alpha", slider=True)
             if hasattr(context.scene, "minicad_grid_fade"):
                 box.prop(context.scene, "minicad_grid_fade", slider=True)

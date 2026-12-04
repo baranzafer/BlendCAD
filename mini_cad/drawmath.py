@@ -175,6 +175,8 @@ def bezier_points(segs, cyclic):
                     tl = "ALIGNED"
                 if tr == "FREE":
                     tr = "ALIGNED"
+        from .handles import bezier_types       # v0.38.0: elle seçilen tutamaç türü
+        tl, tr = bezier_types(prev, nxt, tl, tr)
         if hl is None:
             hl = co - (hr - co)
             tl = tr

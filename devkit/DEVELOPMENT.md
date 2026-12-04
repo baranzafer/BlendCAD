@@ -1,4 +1,4 @@
-# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.37.0)
+# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.38.0)
 
 > **Ad değişikliği (v0.27.0):** eklentinin görünen adı **BlendCAD** oldu. Paket kimliği
 > (`id = "mini_cad"`), klasör adı, `minicad.*` operatörleri ve `MINICAD_*` sınıfları
@@ -12,7 +12,7 @@ hangi dosyaya bakılacağını söyler.
 
 ## 0. Yeni sohbette nasıl başlanır
 
-Kod GitHub'da: `baranzafer/mini-cad` deposu, **`claude/focused-fermi-mcfxgu`** dalı (v0.37.0; v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
+Kod GitHub'da: `baranzafer/mini-cad` deposu, **`claude/focused-fermi-mcfxgu`** dalı (v0.38.0; v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
 - Eklenti `mini_cad/` klasöründe, testler ve araçlar `devkit/` klasöründe.
 - Kurulum zip'leri `dist/` klasöründe.
 - Her sürüm ayrı bir commit.
@@ -810,7 +810,10 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `links.py` | 282 | İlişkisel desen / yansıtma: kopyaları kaynaktan yeniden üretir, adet değişince ekler / siler |
 | `draw_skcons.py` | 433 | SketchConsMixin: taslak kısıtları (uid referansı, canlı çözüm, Bitir'de gerçek kısıt), sağ tıkla silme |
 | `draw_snapctl.py` | 177 | SnapCtlMixin (v0.37.0): yakalama türleri (Nokta F5 / Kenar F6 / Kılavuz F7 / Izgara I / hepsi F8), alttaki yakalama çubuğu, uç mıknatısı yarıçapı (`_magnet_px`) |
-| `draw_select.py` | 386 | SelectMixin (v0.37.0): Seç aracında taslak noktası seçimi (tık / Shift / kutu, `msel`), birlikte taşıma, Birleştir menüsü ve `_merge_points` |
+| `draw_select.py` | 491 | SelectMixin (v0.37.0): Seç aracında taslak noktası seçimi (tık / Shift / kutu, `msel`), birlikte taşıma, seçim menüsü (Birleştir / tutamaç türü / pivot yönelimi; V) ve `_merge_points`, `_set_handles` |
+| `handles.py` | 259 | bpy'siz tutamaç türleri (v0.38.0): segmentte `h0` / `h3`, `set_type`, `toggle_free_align`, Blender'ın otomatik tutamaç formülü (`auto_handles`), `refresh`, `handle_drag_mode`, `bezier_types` |
+| `draw_orient.py` | 243 | OrientMixin (v0.38.0): pivot yönelimleri (Global / Yerel / Normal / Görünüm / 3B imleç / Çizim düzlemi), virgül kısayolu, sürüklerken X / Y / Z ve Shift+X / Y / Z sırası, pivot altındaki yönelim yazısı |
+| `draw_knife.py` | 365 | KnifeMixin (v0.38.0): Kes aracı (Shift+K) — görünümde çekilen çizginin kesme düzlemi, taslakta bölme, kaydedilmiş eğriye düğüm ekleme |
 | `drawmath.py` | 627 | bpy'siz çizim matematiği: düzlemler, doğru / yay / daire / dikdörtgen, B-spline→Bézier (Boehm), Catmull-Rom, kalem, kılavuz rafinesi |
 | `snapmath.py` | 410 | FORGE snap_math (GPL başlıklı kopya) |
 | `palette.py` | 615 | Kayan araç paleti (GPU): araç / düzlem / kısıt / taslak / hedef / seçenek düğmeleri, ikon çizgileri |
@@ -870,7 +873,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 
 **Sınıf:** `MINICAD_OT_draw(SnapMixin, PlaneMixin, SketchMixin, EditMixin, ConstraintUIMixin,
 RenderMixin, ModifyMixin, TransformMixin, ShapeMixin, DimMixin, TextMixin, SketchConsMixin,
-SnapCtlMixin, SelectMixin, bpy.types.Operator)`. Mixin'lerde **aynı adlı metot olmamalı** (v0.16'da
+SnapCtlMixin, SelectMixin, OrientMixin, KnifeMixin, bpy.types.Operator)`. Mixin'lerde **aynı adlı metot olmamalı** (v0.16'da
 `_offset_update` çakışması yakalandı). Kontrol:
 `grep -ho "^    def [a-zA-Z_0-9]*" draw_*.py draw.py | sort | uniq -d` boş dönmeli.
 
@@ -898,6 +901,7 @@ SnapCtlMixin, SelectMixin, bpy.types.Operator)`. Mixin'lerde **aynı adlı metot
 | Noktalardan geçen spline | K |
 | Kalem | P |
 | Kırp (Shift: Uzat) | B |
+| Kes (görünümde çizgiyle böl, v0.38.0) | Shift+K |
 | Uzat, Böl, Ötele, Köşe yuvarla, Pah | palet (DEĞİŞTİR) |
 | Taşı, Kopyala, Döndür, Ölçekle, Esnet, Dikdörtgen / Dairesel desen, Ayna | palet (DÜZENLE · DESEN) |
 
@@ -1372,10 +1376,55 @@ birlikte taşıyabilmeli"):
   düğümü birleşirse çizgi **kapanır** (`last_closed`, F ile yüzey). Yapı değişen çizgide
   `node_ids` sıfırlanır, `uid` düşer; boşalan çizgi silinir.
 
+**Tutamaç türleri (v0.38.0, `handles.py`;** kullanıcı: "noktaların kontrol tutamaçlarının türü
+değiştirilebilsin: Free, Automatic, Vector, Aligned, Toggle Free/Align"):
+- Tür segmentte tutulur: `sg["h0"]` = başındaki tutamaç (p[1], başlangıç düğümünün sağı),
+  `sg["h3"]` = sonundaki (p[2], bitiş düğümünün solu). Alan yoksa eski davranış (doğru tarafı
+  VECTOR, eğri tarafı teğet birleşimde ALIGNED, değilse FREE). `drawmath.bezier_points`
+  yazılı türü kullanır (`handles.bezier_types`).
+- Seç aracında seçili noktalara (ya da seçili tutamacın noktasına) **sağ tık** ya da **V**:
+  Serbest / Hizalı / Otomatik / Vektör / Serbest ⇄ Hizalı (`_set_handles`).
+  - Doğruya bitişik noktada Vektör dışı tür: doğru biçimi aynı kalarak **eğri** parçasına döner
+    (tutamaçları görünür; diğer ucu Vektör kalır, yatay / uzunluk oto kısıtları düşer). İki ucu
+    da Vektör olan eğri parçası yeniden **doğru** olur.
+  - Otomatik: Blender'ın formülü (`calchandleNurb`, 2.5614); nokta ya da komşusu sürüklenince
+    yeniden hesaplanır (`EditMixin._ht_refresh`). Vektör: tutamaç komşu noktaya 1/3'te.
+  - Hizalı: iki tutamaç aynı doğrultuda (boylar korunur). Serbest: biçim değişmez.
+- Tutamaç sürüklenirken (Blender gibi) Otomatik → Hizalı, Vektör → Serbest olur; Hizalı'da karşı
+  tutamaç her zaman hizalanır, Serbest'te hiç dokunulmaz (`_move_handle(mode=...)`).
+- Taslağa al: spline'ın tutamaç türleri `h0` / `h3`'e okunur (geri yazınca korunur).
+  `seg_sub` kesilen yeni uçta türü düşürür, `reverse_seg` yer değiştirir.
+
+**Pivot yönelimi (v0.38.0, `draw_orient.py`;** kullanıcı: "nokta(lar)ı oynatırken pivota
+Transform Orientations seçenekleri"):
+- Global, Yerel (düzenlenen / etkin obje), Normal (noktada teğet = X, düzlem normali = Z; köşede
+  gelen + giden ortalaması), Görünüm, 3B imleç, Çizim düzlemi. `minicad_orient` sahne ayarı.
+- Değiştirme: **virgül** (Shift+virgül: geri; yazılan değer yokken), pivotun altındaki yönelim
+  yazısına tık, seçim menüsü (Pivot yönelimi), ayarlar formu / eski panel.
+- Pivot okları seçili yönelimde çizilir, oka basıp sürükleyince o eksende taşınır.
+- Sürüklerken X / Y / Z: 1. basış Global, 2. basış seçili yönelim, 3. basış kapalı (yönelim
+  Global ise 2. basış kapatır; t65). Shift+X / Y / Z aynı sırayla eksene dik düzlem. Eksen
+  `sk_drag["avec"]`, yönelim `["aor"]` (düzlemde `["plor"]`). Normal yönelim sürüklemede
+  başlangıç biçiminden hesaplanır (`d["orig"]`). Yönelimde ızgara: kaydırma ızgara adımında.
+
+**Kes aracı (v0.38.0, `draw_knife.py`, Shift+K;** kullanıcı: "kesişen eğri çizip Böl kullanmak
+yerine görüş alanında çekilen çizgiyle kesişim noktasını anında bölen bir CUT / KNIFE aracı"):
+- Basılı sürükle–bırak ya da tıkla–tıkla (Enter da keser); Shift 15°; sağ tık / Esc vazgeç.
+- Kesişim **bakış doğrultusunda**: iki ucun ışınlarıyla kurulan kesme düzlemi
+  (`n = rd_a × ((ro_b + rd_b) − ro_a)`; perspektif ve ortografik), eğri üzerinde kübiğin kökü
+  (`_bez_roots`), ekranda çizginin üstüne düşenler. Farklı derinlikteki eğriler de kesilir.
+  Düğüme denk gelen kesim bir kez sayılır (`_knife_unique`).
+- Taslak: açık nesne `sm.split` ile ikiye; kapalı nesnede iki kesim → iki yay, tek kesim →
+  yalnızca nokta (nesne ortak `grp` ile bütün kalır). Konum ile yeniden bulunur
+  (`_knife_locate`), sıra değişse de doğru yer.
+- Kaydedilmiş eğri: kesim noktasına `split.insert_point` ile düğüm (biçim değişmez, yüzey /
+  kısıt referansları eşlenir); aynı parçadaki kesimler sondan başa (t yeniden ölçeklenir).
+  Blender geri alma adımı "BlendCAD: Kes".
+
 **Sahne ayarları:** `minicad_grid_snap`, `minicad_grid_alpha`, `minicad_draw_target`,
 `minicad_look_at`, `minicad_pick_plane`, `minicad_auto_constraints`,
 `minicad_show_constraints`, `minicad_snap_points`, `minicad_snap_edges`,
-`minicad_snap_guides`, `minicad_snap_radius` (v0.37.0).
+`minicad_snap_guides`, `minicad_snap_radius` (v0.37.0), `minicad_orient` (v0.38.0).
 
 ---
 
@@ -1548,6 +1597,7 @@ Betiğin yaptıkları:
 | tools/bpy_health_check.py | GERÇEK Blender + OCC: fillet çok büyük → en büyük ölçü önerisi → uygulanır; büyük fillet uyarısı; çakışık yüzlü boolean → aracı kaydır; etkisiz boolean; yakın uç, kenar ortası uç, sıfır boy nokta düzeltmeleri; açık kabuk işaretleri; isteğe bağlı Öneriler PNG'si |
 | t79 | Delik hesapları: Pappus hacmi (düz, kör uçlu, düz dip, havşa başlı, havşalı), profil yüzeyin üstünden başlar, geçersiz değerler, ISO tabloları, birim ölçeği, açıklama |
 | tools/bpy_hole_check.py | GERÇEK Blender + OCC: her delik türünde çıkan hacim = analitik; iki delik; yatay delik; ağza pah; hatalı havşa; ön ayarlar (M8); yakalama adayları; yanı delen delik → içeri kaydır; hatalı delik önerisi; isteğe bağlı Delik penceresi PNG'si |
+| t84 | Tutamaç türleri (Otomatik / Vektör / Hizalı / Serbest / geçiş, doğru ⇄ eğri, sürüklemede yeniden hesap, Otomatik → Hizalı, V menüsü, Bitir ve Taslağa al), pivot yönelimleri (virgül, Normal, ok ile ve X X ile eksen, Shift+X X düzlem, yazıya tık, menü), Kes (Shift+K, farklı derinlik, daire: iki yay / tek nokta, tıkla–tıkla, Esc, 15°, kaydedilmiş eğriye düğüm, aynı parçaya iki kesim) |
 | t83 | Yakalama denetimi ve nokta seçimi (v0.37.0): uç mıknatısı (yarıçap ayarı, ızgaraya karşı), F5–F8, yakalama çubuğu, sürüklerken I, Seç'te kutu / Shift / tık, çoklu sürükleme ve geri alma, Birleştir (ilkine / sonuncuya / ortada), çizgi kapanması ve sıfır boylu parça, boş taslakta Blender'a geçiş, şerit MERGE menüsü ve yakalama düğmeleri |
 | t82 | Diş hesapları: standartlar, bütün ölçülerde profil adıma sığar (boşluk 0 / 0.1P / 0.2P), aşırı boşluk reddi, ofset yönleri, sivri tepe ilmek temizliği, yuvarlak / özel / testere profili, matkap ve kavrama, geçme payları, Pappus, baş / somun / boy tabloları, ağız pahı ve havşa üstü pay |
 | tools/bpy_thread_check.py | GERÇEK Blender + OCC: modellenmiş dişli delikler (kör / geçen, 10 standart, eğriden özel profil, sol el 2 ağız, ağız pahı), uyumlu vida ve somun (yer, boy, delikle birlikte değişme, boşluk / genleşme), bağımsız başlar / yuvalar, vidaya delik, STEP, isteğe bağlı pencere PNG'leri (`... <mini_cad üstü> <çıktı klasörü>`) |
@@ -1632,6 +1682,9 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   görür.
 - Yakalama türleri (F5–F8, I) çizerken ve sürüklerken çalışır; uç mıknatısı "Yakın"dan önce
   gelir. Seç aracı taslak boşken tıkları Blender'a bırakır (v0.37.0).
+- Tutamaç türü yazılmamış segmentlerde eski davranış sürer; Global yönelimde X / Y / Z eskisi
+  gibi (2. basış kapatır). Kes aracı kaydedilmiş spline'ları bölmez, düğüm ekler (spline sırası
+  değişmez) (v0.38.0).
 
 ---
 
@@ -1878,3 +1931,11 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   noktalarını tık / Shift / kutu ile seçip birlikte taşıma; sağ tık Birleştir (ilkini
   ikinciye, ikinciyi ilkine, ortada; şeridin sağ tık menüsünde). Yeni modüller
   `draw_snapctl.py`, `draw_select.py`; test t83.
+
+- **0.38.0:** Tutamaç türleri, pivot yönelimi ve Kes aracı: seçili noktaların tutamacı Serbest /
+  Hizalı / Otomatik / Vektör ya da Serbest ⇄ Hizalı (sağ tık ya da V; doğru ⇄ eğri geçişi,
+  otomatik tutamaçlar sürüklerken yeniden hesaplanır, türler Bitir'de spline'a yazılır ve
+  Taslağa al'da korunur). Pivot yönelimleri Global / Yerel / Normal / Görünüm / 3B imleç /
+  Çizim düzlemi (virgül, pivot yazısı, menü; X X ile yönelimde eksen). Kes (Shift+K):
+  görünümde çekilen çizgi ekranda kestiği taslak eğrilerini o noktada böler, kaydedilmiş
+  eğrilere düğüm ekler. Yeni modüller `handles.py`, `draw_orient.py`, `draw_knife.py`; test t84.

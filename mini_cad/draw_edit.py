@@ -13,6 +13,7 @@ from .draw_common import (
     _dashed, _move_handle, _move_node, _poly, _project, _text, parse_angle, parse_length,
 )
 from . import core
+from . import handles as hd
 
 
 class EditMixin:
@@ -68,6 +69,10 @@ class EditMixin:
                 self.area.tag_redraw()
             return False
         if event.type == "LEFTMOUSE" and press and self.pen is None:
+            if self._orient_label_hit(mx, my):    # v0.38.0: pivot yönelimini değiştir
+                self._status(context, self._orient_cycle(context))
+                self.area.tag_redraw()
+                return True
             axis = self._pivot_hit(mx, my)
             if axis is not None:
                 key = self.sk_sel
@@ -90,8 +95,11 @@ class EditMixin:
             origs = {si: [dict(sg, p=tuple(np.array(q) for q in sg["p"]))
                           for sg in self.sketch[si]["segs"]]
                      for si in {k[1] for k in multi}}
+            aor = self._orient() if axis is not None else None
             self.sk_drag = {"key": key, "press": (mx, my), "moved": axis is not None,
-                            "axis": axis, "pivot": axis is not None,
+                            "axis": axis, "pivot": axis is not None, "aor": aor,
+                            "avec": self._orient_basis(aor, key)[axis] if axis is not None
+                            else None,
                             "orig": [dict(sg, p=tuple(np.array(q) for q in sg["p"]))
                                      for sg in st["segs"]],
                             "pos": np.asarray(pos, dtype=np.float64).copy(),
@@ -127,9 +135,9 @@ class EditMixin:
             return []
         L = 48.0 * self.ui_scale
         out = []
+        basis = self._orient_basis(None, self.sk_sel)   # v0.38.0: seçili yönelim
         for k in range(3):
-            ax = np.zeros(3)
-            ax[k] = 1.0
+            ax = basis[k]
             q = self._px(np.asarray(pos) + ax * 50.0 * self.ui_scale * self._px_size(pos))
             if q is None:
                 continue
@@ -176,6 +184,13 @@ class EditMixin:
         pts = [(c[0] + 7 * s * math.cos(a), c[1] + 7 * s * math.sin(a))
                for a in np.linspace(0, 2 * math.pi, 17)[:-1]]
         _poly(pts, (1.0, 1.0, 1.0, 0.9), 1.5, region, closed=True)
+        lr = self._orient_label_rect()            # v0.38.0: yönelim (tıkla / virgül)
+        if lr is not None:
+            from .draw_orient import ORIENT_NAMES
+            from .draw_common import _rect
+            _rect(lr[0], lr[1], lr[2], lr[3], (0.1, 0.1, 0.12, 0.7))
+            _text(lr[0] + 7 * s, lr[1] + 4 * s, ORIENT_NAMES[self._orient()],
+                  (0.85, 0.85, 0.9, 1.0), int(10 * s))
         _poly([(c[0] - 11 * s, c[1]), (c[0] + 11 * s, c[1])], (1, 1, 1, 0.6), 1.0, region)
         _poly([(c[0], c[1] - 11 * s), (c[0], c[1] + 11 * s)], (1, 1, 1, 0.6), 1.0, region)
 
@@ -246,25 +261,29 @@ class EditMixin:
             ax = {"X": 0, "Y": 1, "Z": 2}[event.type]
             if event.shift:
                 # v0.25.10: Blender gibi Shift+X = YZ düzlemi (o eksen dışındaki düzlem).
-                # Önce Shift'e bakılmıyor, Shift+X de X ekseni kilidi oluyordu.
+                # v0.38.0: 1. basış Global, 2. basış seçili yönelim, 3. basış kapalı.
                 d.setdefault("plane0", d["plane"])
-                d["axis"] = None
-                if d.get("plane_lock") == ax:
-                    d["plane_lock"], d["plane"] = None, d["plane0"]
-                else:
-                    d["plane_lock"] = ax
-                    d["plane"] = dm.Plane.axis(("YZ", "XZ", "XY")[ax], d["pos"])
-                where = (("YZ", "XZ", "XY")[ax] + " düzleminde (kilitli)"
-                         if d["plane_lock"] is not None else "düzlemde")
+                d["axis"], d["aor"], d["avec"] = None, None, None
+                pl = self._orient_plane_key(d, ax)
+                d["plane"] = pl if pl is not None else d["plane0"]
+                where = (pl.name + " düzleminde (kilitli)" if pl is not None else "düzlemde")
             else:
-                d["axis"] = None if d["axis"] == ax else ax
+                self._orient_axis_key(d, ax)      # Global → yönelim → kapalı (Blender gibi)
                 if d.get("plane_lock") is not None:
-                    d["plane_lock"], d["plane"] = None, d["plane0"]
-                where = "XYZ"[ax] + " ekseninde" if d["axis"] is not None else "düzlemde"
+                    d["plane_lock"], d["plor"], d["plane"] = None, None, d["plane0"]
+                where = self._axis_tag(d) + " ekseninde" if d["axis"] is not None \
+                    else "düzlemde"
             if d["moved"]:
                 self._drag_apply(mx, my)
-            self._status(context, f"Sürükleme: {where} · X/Y/Z: eksen kilidi · Shift+X/Y/Z: "
-                                  "düzlem kilidi · sağ tık / Esc: iptal")
+            self._status(context, f"Sürükleme: {where} · X/Y/Z: eksen kilidi (2. basış: "
+                                  "yönelim) · Shift+X/Y/Z: düzlem kilidi · virgül: yönelim · "
+                                  "sağ tık / Esc: iptal")
+            self.area.tag_redraw()
+            return {"RUNNING_MODAL"}
+        if event.type == "COMMA" and press and not event.ctrl and not event.alt:
+            self._status(context, self._orient_cycle(context, -1 if event.shift else 1))
+            if d["moved"]:
+                self._drag_apply(mx, my)
             self.area.tag_redraw()
             return {"RUNNING_MODAL"}
         if event.type in MODIFIERS:
@@ -285,6 +304,8 @@ class EditMixin:
         else:
             ch = event.unicode or ""
             typing = bool(self.typed[self.field])
+            if ch == "," and not typing:
+                return False                     # v0.38.0: virgül = pivot yönelimi
             if not ch or event.ctrl or event.type in {"X", "Y", "Z"} or \
                     not (ch in "0123456789.,-+°" or
                          (typing and (ch.isalpha() or ch in "'\""))):
@@ -335,8 +356,10 @@ class EditMixin:
         self.info, self.snap_kind = None, None
         no_snap = self.ctrl or not self.snap_on
         if d["axis"] is not None:
-            ax = np.zeros(3)
-            ax[d["axis"]] = 1.0
+            ax = np.asarray(d.get("avec") if d.get("avec") is not None else
+                            np.eye(3)[d["axis"]], dtype=np.float64)
+            glob = (d.get("aor") or "GLOBAL") == "GLOBAL"
+            tag = self._axis_tag(d)
             rdn = rd / max(float(np.linalg.norm(rd)), 1e-15)
             w0 = ro - p0
             bb = float(np.dot(rdn, ax))
@@ -347,20 +370,23 @@ class EditMixin:
                 self._point_snap_excluding(mx, my, ro, rd, self._drag_own())
             if typed is not None:
                 t = typed
-                self.info = {"kind": f"{'XYZ'[d['axis']]} · yazılan"}
+                self.info = {"kind": f"{tag} · yazılan"}
             elif snap is not None:                 # yakalama eksene izdüşer (v0.25.6)
                 t = float(np.dot(np.asarray(snap[0], dtype=np.float64) - p0, ax))
-                self.info = {"kind": f"{'XYZ'[d['axis']]} · {snap[1]} hizası"}
+                self.info = {"kind": f"{tag} · {snap[1]} hizası"}
             elif self.grid_on and not no_snap:
                 q = p0 + ax * t
                 gs = self._grid_step(q)
-                g = round(float(q[d["axis"]]) / gs) * gs - float(p0[d["axis"]])
+                if glob:                           # dünya ızgarasının çizgisine
+                    g = round(float(q[d["axis"]]) / gs) * gs - float(p0[d["axis"]])
+                else:                              # yönelimde: kaydırma ızgara adımında
+                    g = round(t / gs) * gs
                 if abs(g - t) <= GRID_PX * self.ui_scale * self._px_size(q):
                     t = g
-                    self.info = {"kind": f"{'XYZ'[d['axis']]} · Izgara"}
+                    self.info = {"kind": f"{tag} · Izgara"}
             new = p0 + ax * t
             if self.info is None:
-                self.info = {"kind": f"{'XYZ'[d['axis']]} ekseni"}
+                self.info = {"kind": f"{tag} ekseni"}
         else:
             plane = d["plane"]
             new = self._plane_hit(plane, ro, rd) if d.get("plane_lock") is not None \
@@ -422,8 +448,10 @@ class EditMixin:
         st = self.sketch[key[1]]
         if key[0] == "pt":
             _move_node(segs, key[2], new, st["cyclic"])
+            self._ht_refresh(segs, st["cyclic"], [key[2]])
         else:
-            _move_handle(segs, key[2], key[3], new, st["cyclic"], d["orig"])
+            mode = hd.handle_drag_mode(segs, st["cyclic"], key[2], key[3])   # v0.38.0
+            _move_handle(segs, key[2], key[3], new, st["cyclic"], d["orig"], mode)
         multi = d.get("multi") or ()
         if not multi:
             st["segs"] = segs
@@ -436,7 +464,20 @@ class EditMixin:
         for k in multi:
             _move_node(lines[k[1]], k[2], d["mpos"][k] + delta, self.sketch[k[1]]["cyclic"])
         for si, sg_ in lines.items():
+            js = [k[2] for k in [key] + list(multi) if k[1] == si and k[0] == "pt"]
+            self._ht_refresh(sg_, self.sketch[si]["cyclic"], js)
             self.sketch[si]["segs"] = sg_
+
+    @staticmethod
+    def _ht_refresh(segs, cyclic, js):
+        """v0.38.0: taşınan noktaların ve komşularının Otomatik / Vektör tutamaçları."""
+        if not any(sg.get("h0") or sg.get("h3") for sg in segs):
+            return
+        m = hd.node_count(segs, cyclic)
+        near = set()
+        for j in js:
+            near.update(((j - 1) % m, j, (j + 1) % m) if cyclic else (j - 1, j, j + 1))
+        hd.refresh(segs, cyclic, near)
 
     def _draw_sketch3d(self, region):
         for st in self.sketch:
@@ -479,8 +520,9 @@ class EditMixin:
         sc = self.ui_scale
         size = int(12 * sc)
         if d["axis"] is not None:
-            t = float(self.cursor[d["axis"]] - d["pos"][d["axis"]])
-            names = ((f"{'XYZ'[d['axis']]} kaydırma", core.fmt_len(t)),)
+            ax = d.get("avec") if d.get("avec") is not None else np.eye(3)[d["axis"]]
+            t = float(np.dot(self.cursor - d["pos"], ax))
+            names = ((f"{self._axis_tag(d)} kaydırma", core.fmt_len(t)),)
             a, b = self._px(d["pos"]), self._px(self.cursor)
             if a is not None and b is not None:
                 _dashed(a, b, AXIS_COLS[d["axis"]], region)
