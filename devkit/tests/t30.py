@@ -1,8 +1,8 @@
 # Çizim aracı matematiği
 import sys, types, math, numpy as np
 sys.path.insert(0, "/home/claude")
-pkg = types.ModuleType("mini_cad"); pkg.__path__ = ["/home/claude/mini_cad"]; sys.modules["mini_cad"] = pkg
-from mini_cad import drawmath as dm
+pkg = types.ModuleType("blendcad"); pkg.__path__ = ["/home/claude/blendcad"]; sys.modules["blendcad"] = pkg
+from blendcad import drawmath as dm
 arc = dm.tangent_arc((0,0,0), (1,0,0), (1,1,0))
 pts = np.vstack([dm.sample(s, 50) for s in arc["segs"]])
 err = np.abs(np.linalg.norm(pts - arc["center"], axis=1) - arc["radius"]).max()

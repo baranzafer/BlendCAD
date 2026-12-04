@@ -1,6 +1,6 @@
 import re, numpy as np
 exec(open("t.py").read().split("def seg(")[0])   # stubs + core + V
-src=open("/home/claude/mini_cad/geometry.py",encoding="utf-8").read()
+src=open("/home/claude/blendcad/geometry.py",encoding="utf-8").read()
 ns={"np":np}
 for fn in ["_np","_pkey","_ekey","is_straight","plane_of","feature_groups"]:
     m=re.search(r"def %s\(.*?(?=\n\n\ndef |\n\ndef |\nclass |\Z)"%fn, src, re.S); exec(m.group(0), ns)

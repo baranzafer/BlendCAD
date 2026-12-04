@@ -1,8 +1,8 @@
 # v0.32.0: tel kafes taraması (loopfix.scan) — döngü aramadan gizli uyuşmazlıklar
 import sys, types, importlib
 import numpy as np
-pkg = types.ModuleType("mini_cad"); pkg.__path__ = ["/home/claude/mini_cad"]; sys.modules["mini_cad"] = pkg
-lf = importlib.import_module("mini_cad.loopfix")
+pkg = types.ModuleType("blendcad"); pkg.__path__ = ["/home/claude/blendcad"]; sys.modules["blendcad"] = pkg
+lf = importlib.import_module("blendcad.loopfix")
 fails = 0
 def check(ok, msg):
     global fails

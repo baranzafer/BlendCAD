@@ -22,7 +22,7 @@ modes = []
 def mode_set(mode="OBJECT"):
     modes.append(mode); ctx.mode = "EDIT_CURVE" if mode == "EDIT" else "OBJECT"
 bpy.ops = NS(object=NS(mode_set=mode_set)); pick.bpy.ops = bpy.ops
-op = object.__new__(pick.MINICAD_OT_pick_edges)
+op = object.__new__(pick.BLENDCAD_OT_pick_edges)
 op.area, op.region, op.rv3d = area, region, rv3d
 op.scene = pick._Scene(ctx); op.selected = []; op.hover = None; op.hover_set = []
 op.dirty = False; op.created = 0; op.radius = 10; op.stop_request = False; op._handle = None

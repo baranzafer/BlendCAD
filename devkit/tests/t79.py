@@ -1,7 +1,7 @@
 # v0.33.0: delik hesapları (holemath, bpy / OCC'siz)
 import sys, types, importlib, math
-pkg = types.ModuleType("mini_cad"); pkg.__path__ = ["/home/claude/mini_cad"]; sys.modules["mini_cad"] = pkg
-hm = importlib.import_module("mini_cad.holemath")
+pkg = types.ModuleType("blendcad"); pkg.__path__ = ["/home/claude/blendcad"]; sys.modules["blendcad"] = pkg
+hm = importlib.import_module("blendcad.holemath")
 fails = 0
 def check(ok, msg):
     global fails

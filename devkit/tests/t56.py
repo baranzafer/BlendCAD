@@ -2,9 +2,9 @@
 # dikdörtgen / dairesel desen, ilişkisel yansıtma, taslağa al (Edit Sketch), metin
 exec(open("t42.py").read().split("def tang():")[0])
 ctx.region = region
-ca = importlib.import_module("mini_cad.constraints_arcs")
-links = importlib.import_module("mini_cad.links")
-corem = importlib.import_module("mini_cad.core")
+ca = importlib.import_module("blendcad.constraints_arcs")
+links = importlib.import_module("blendcad.links")
+corem = importlib.import_module("blendcad.core")
 
 def check(cond, msg):
     print(("  tamam  " if cond else "  HATA   ") + msg)
@@ -32,7 +32,7 @@ def reset(auto=False):
     cu.splines.clear(); curve.cad.constraints.clear(); curve.cad.links.clear(); cmod._last_pos.clear()
     op.sketch.clear(); op.sk_points.clear(); op.sk_cons, op.sk_pats = [], {}
     op._hist_reset(); op.temp = op.temp_pick = None; op.coord_mode = False
-    ctx.scene.minicad_auto_constraints = auto
+    ctx.scene.blendcad_auto_constraints = auto
     op._set_plane("XY"); op._set_tool(ctx, "LINE"); op.dirty = True
 
 def co(si, i):

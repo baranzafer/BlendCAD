@@ -29,7 +29,7 @@ core.forget_cache = getattr(core, "forget_cache")
 core.rebuild(obj, preview=False)
 check(len(geo.CALLS) == n0 and props.features[0].ok is False, "değişiklik yoksa önbellekten")
 print("D) Kayıt raporu kontrol noktalarını yazar, kısa tutamağı işaretler")
-rec = importlib.import_module("mini_cad.recorder")
+rec = importlib.import_module("blendcad.recorder")
 class M:
     def __matmul__(s, v): return tuple(v)
 def bpt(co, hl, hr, t="ALIGNED"):

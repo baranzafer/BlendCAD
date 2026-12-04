@@ -1,0 +1,23 @@
+schema_version = "1.0.0"
+
+id = "blendcad"
+version = "0.40.0"
+name = "BlendCAD"
+tagline = "Blender icinde CAD: eskiz, kisit, tel kafes ve yuzeyden kati"
+maintainer = "BlendCAD"
+type = "add-on"
+
+blender_version_min = "4.2.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+
+copyright = [
+  "2026 BlendCAD",
+  "2026 Paul Ogunsola / RenderCraftStudio - FORGE (GPL-3.0-or-later): boolean, mesh-to-solid, fillet guard layers, fillet ghost preview and snap math adapted",
+]
+
+tags = ["Modeling", "Mesh"]
+
+[permissions]
+network = "OpenCASCADE kutuphanesini pip ile indirmek icin"
+files = "Cekirdek kutuphanesini diske kurmak icin"

@@ -28,7 +28,7 @@ bpy.app.handlers.persistent = lambda f: f
 bpy.utils = NS(units=NS(to_value=lambda sys_, cat, t: float(t.replace("mm", "")) / 1000 if t.endswith("mm") else float(t.rstrip("m"))))
 undo = []; bpy.ops = NS(ed=NS(undo_push=lambda message="": undo.append(message)), object=NS(mode_set=lambda mode: None))
 import importlib
-draw = importlib.import_module("mini_cad.draw")
+draw = importlib.import_module("blendcad.draw")
 dm = draw.dm
 # eğri verisi
 class BP(NS): pass
@@ -69,13 +69,13 @@ P = np.array([[0.1,0,0,0],[0,0.1,0,0],[0,0,-0.01,0],[0,0,0,1]])
 area = NS(type="VIEW_3D", regions=[region], spaces=NS(active=NS(region_3d=NS(perspective_matrix=P.tolist(), view_distance=10.0, view_matrix=Mat(np.eye(4))))), tag_redraw=lambda: None)
 ctx = NS(area=area, visible_objects=[curve], preferences=NS(system=NS(ui_scale=1.0)), window_manager=NS(modal_handler_add=lambda op: None),
          workspace=NS(status_text_set=lambda t: None), scene=NS(cursor=NS(location=(0,0,0)), objects=Objs({"Tel": curve}), unit_settings=NS(system="METRIC", length_unit="METERS", scale_length=1.0),
-         ray_cast=lambda *a: (False, None, None, None, None, None), minicad_auto_constraints=True, minicad_show_constraints=True, minicad_pick_plane=False, minicad_grid_snap=False, minicad_look_at=True), evaluated_depsgraph_get=lambda: None, active_object=curve, collection=None)
+         ray_cast=lambda *a: (False, None, None, None, None, None), blendcad_auto_constraints=True, blendcad_show_constraints=True, blendcad_pick_plane=False, blendcad_grid_snap=False, blendcad_look_at=True), evaluated_depsgraph_get=lambda: None, active_object=curve, collection=None)
 bpy.context = ctx; bpy.data = NS(objects=Objs({"Tel": curve}))
 bpy.app.timers = NS(register=lambda f, first_interval=0: None, is_registered=lambda f: True)
 core.fmt_len = lambda v: f"{v:.3f} m"
 core._transform_running = lambda: False
-cmod = importlib.import_module("mini_cad.constraints")
-op = draw.MINICAD_OT_draw.__new__(draw.MINICAD_OT_draw); op.report = lambda *a: print("RAPOR", a)
+cmod = importlib.import_module("blendcad.constraints")
+op = draw.BLENDCAD_OT_draw.__new__(draw.BLENDCAD_OT_draw); op.report = lambda *a: print("RAPOR", a)
 op.invoke(ctx, NS())
 op._view_dir = lambda: np.array([0, 0, -1.0]); op._view_right = lambda: np.array([1.0, 0, 0])
 def ev(t, p=None, val="PRESS", uni="", shift=False, ctrl=False):
@@ -149,9 +149,9 @@ c = move((4.0, 0.05)); print("yay merkezine yakın:", np.round(c,3), op.snap_kin
 c = move((4.0, -0.97)); print("yayın devamı (çember):", np.round(c,3), op.snap_kind, op.info and op.info["kind"])
 print("2. Esc (duraklat):", op.modal(ctx, ev("ESC", None)), "| 3. Esc (kapat):", op.modal(ctx, ev("ESC", None)))
 # Inventor gibi düzlem seçimi + ızgara
-ctx.scene.minicad_pick_plane = True; ctx.scene.minicad_grid_snap = True
+ctx.scene.blendcad_pick_plane = True; ctx.scene.blendcad_grid_snap = True
 ctx.space_data = NS(overlay=NS(grid_scale=1.0))
-op = draw.MINICAD_OT_draw.__new__(draw.MINICAD_OT_draw); op.report = lambda *a: None
+op = draw.BLENDCAD_OT_draw.__new__(draw.BLENDCAD_OT_draw); op.report = lambda *a: None
 op.invoke(ctx, NS()); op._view_dir = lambda: np.array([0, 0, -1.0]); op._view_right = lambda: np.array([1.0, 0, 0])
 print("başlangıç aşaması:", op.phase)
 move((0.5, 0.4)); print("üzerindeki düzlem:", op.hover_plane[0] if op.hover_plane else None)

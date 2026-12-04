@@ -23,4 +23,4 @@ print(f"32 parçalı çember: düz parça sapması {cerr*1000:.2f} mm/m, yumuşa
 sq=poly([(0,0,0),(1,0,0),(1,1,0),(0,1,0)],True)
 print("kare köşeleri korunuyor:", len(core._spline_segment(ob,0,sq,0,M())["p"])==2)
 # --- zincir seçimi: alt halka + 2 dikey çizgi (halkanın 0. ve 16. noktasına bağlı)
-pk=importlib.import_module("mini_cad.pick") if False else None
+pk=importlib.import_module("blendcad.pick") if False else None

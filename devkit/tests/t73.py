@@ -3,9 +3,9 @@ import sys, types, importlib, math
 for n in ("gpu", "blf", "gpu_extras", "gpu_extras.batch"):
     sys.modules[n] = types.ModuleType(n)
 sys.modules["gpu_extras.batch"].batch_for_shader = None
-pkg = types.ModuleType("mini_cad"); pkg.__path__ = ["/home/claude/mini_cad"]; sys.modules["mini_cad"] = pkg
-F = importlib.import_module("mini_cad.ribbon_forms")
-ribbon = importlib.import_module("mini_cad.ribbon")
+pkg = types.ModuleType("blendcad"); pkg.__path__ = ["/home/claude/blendcad"]; sys.modules["blendcad"] = pkg
+F = importlib.import_module("blendcad.ribbon_forms")
+ribbon = importlib.import_module("blendcad.ribbon")
 Meta = F.Meta
 
 fails = 0

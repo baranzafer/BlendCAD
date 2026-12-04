@@ -14,7 +14,7 @@ def reset():
     op.sketch.clear(); op.sk_points.clear(); op.sk_cons, op.sk_pats, op.skc = [], {}, []
     op._hist_reset(); op.temp = op.temp_pick = None; op.coord_mode = False
     op.segs, op.start = [], None
-    ctx.scene.minicad_auto_constraints = False
+    ctx.scene.blendcad_auto_constraints = False
     op._set_plane("XY"); op._set_tool(ctx, "LINE"); op.dirty = True
 
 def line(*pts):
@@ -41,20 +41,20 @@ c = move((2 - 0.36, 0.3))                 # uçtan ~23 px, kenardan 15 px uzakta
 check(op.snap_kind == "Uç", f"kenardan uzakta da uç: {op.snap_kind}")
 c = move((2 - 0.7, 0.0))                  # 35 px: mıknatısın dışında -> kenar
 check(op.snap_kind == "Yakın", f"mıknatıs dışında kenar: {op.snap_kind}")
-ctx.scene.minicad_grid_snap = True; op.grid_on = True
+ctx.scene.blendcad_grid_snap = True; op.grid_on = True
 c = move((2 - 0.3, 0.27))
 check(op.snap_kind == "Uç" and np.allclose(c[:2], (2, 0)), "ızgara açıkken de uç önce gelir")
-ctx.scene.minicad_grid_snap = False; op.grid_on = False
-ctx.scene.minicad_snap_radius = 12
+ctx.scene.blendcad_grid_snap = False; op.grid_on = False
+ctx.scene.blendcad_snap_radius = 12
 c = move((2 - 0.36, 0.3))
 check(op.snap_kind != "Uç", f"mıknatıs 12 px: uç yakalanmaz ({op.snap_kind})")
-ctx.scene.minicad_snap_radius = 24
+ctx.scene.blendcad_snap_radius = 24
 click((2 - 0.3, 0.2)); click((3, 1)); key("RET")
 check(np.allclose(node(1, 0)[:2], (2, 0)), "yeni çizgi tam uçtan başladı")
 
 print("B) Yakalama türlerini aç / kapa (F5–F8)")
 key("F5")
-check(op.snap_pts is False and ctx.scene.minicad_snap_points is False, "F5: nokta kapalı (sahneye yazıldı)")
+check(op.snap_pts is False and ctx.scene.blendcad_snap_points is False, "F5: nokta kapalı (sahneye yazıldı)")
 c = move((2 - 0.1, 0.0))
 check(op.snap_kind == "Yakın", f"nokta kapalı: uç yerine kenar ({op.snap_kind})")
 key("F6")
@@ -89,20 +89,20 @@ check(op.snap_guides is False and op.start is None and len(op.sketch) == n_sk,
       "çubuğa tık kılavuzu kapattı, nokta konmadı")
 x0, y0, x1, y1, ident = items[3]
 press_px("LEFTMOUSE", (x0 + x1) / 2, (y0 + y1) / 2)
-check(op.grid_on is True and ctx.scene.minicad_grid_snap is True, "çubuktan ızgara açıldı")
+check(op.grid_on is True and ctx.scene.blendcad_grid_snap is True, "çubuktan ızgara açıldı")
 press_px("LEFTMOUSE", (x0 + x1) / 2, (y0 + y1) / 2)
 x0, y0, x1, y1, ident = items[2]
 press_px("LEFTMOUSE", (x0 + x1) / 2, (y0 + y1) / 2)
 check(op.snap_guides and not op.grid_on, "eski haline döndü")
-ctx.scene.minicad_snap_edges = False
+ctx.scene.blendcad_snap_edges = False
 move((1, 0.05))
 check(not op.snap_edges, "panelden değişen ayar araca yansır")
-ctx.scene.minicad_snap_edges = True; move((1, 0.5))
+ctx.scene.blendcad_snap_edges = True; move((1, 0.5))
 
 print("D) Sürüklerken ızgarayı I ile aç / kapa (hassas eğri ayarı)")
 reset()
 op._set_tool(ctx, "FIT"); click((-3, -3)); click((-2, -2)); click((-1, -3)); key("RET")
-ctx.scene.minicad_grid_snap = True; op.grid_on = True
+ctx.scene.blendcad_grid_snap = True; op.grid_on = True
 sg = op.sketch[0]["segs"][0]; h0 = np.asarray(sg["p"][2]).copy()
 op.modal(ctx, ev("MOUSEMOVE", tuple(h0[:2]))); op.modal(ctx, ev("LEFTMOUSE", tuple(h0[:2])))
 tgt = (-2.37, -1.06)
@@ -115,7 +115,7 @@ check(op.sk_drag is not None and not op.grid_on, "sürüklerken I: ızgara kapan
 check(np.allclose(g2[:2], tgt, atol=1e-9) and not np.allclose(g1, g2),
       f"tutamaç ızgaradan kurtuldu: {np.round(g1[:2], 3)} -> {np.round(g2[:2], 3)}")
 op.modal(ctx, ev("LEFTMOUSE", tgt, val="RELEASE"))
-ctx.scene.minicad_grid_snap = False; op.grid_on = False
+ctx.scene.blendcad_grid_snap = False; op.grid_on = False
 
 print("E) Seç: kutu ile çoklu seçim, birlikte taşıma")
 reset()
@@ -194,7 +194,7 @@ op.msel = [("pt", 0, 1, 0), ("pt", 1, 0, 0)]
 op._merge_points(ctx, "TO_FIRST")
 check(np.allclose(node(1, 0), (1, 0, 0)) and np.allclose(node(0, 1), (1, 0, 0)), "2. nokta 1.'ye taşındı")
 # Bitir: uçlar çakışık -> oto çakışık kısıtı
-ctx.scene.minicad_auto_constraints = True
+ctx.scene.blendcad_auto_constraints = True
 op._finish_sketch(ctx)
 check(any(c.kind == "COINCIDENT" for c in curve.cad.constraints), "Bitir'de çakışık kısıt yazıldı")
 
@@ -226,8 +226,8 @@ op._set_tool(ctx, "LINE")
 check(op.msel == [] and op.sbox is None, "araç değişince seçim temizlenir")
 print("I) Şerit: sağ tık Birleştir menüsü ve yakalama düğmeleri")
 import importlib
-rctx = importlib.import_module("mini_cad.ribbon_ctx")
-ra = importlib.import_module("mini_cad.ribbon_actions")
+rctx = importlib.import_module("blendcad.ribbon_ctx")
+ra = importlib.import_module("blendcad.ribbon_actions")
 draw._STATE["active"] = op
 bpy.context = ctx
 ra._after = lambda context, o: None
@@ -246,9 +246,9 @@ check(ids[:3] == ["m_TO_LAST", "m_TO_FIRST", "m_MID"] and ids[-1] == "m_CLEAR", 
 next(i for i in m[2] if i.get("id") == "m_MID")["fn"]()
 check(np.allclose(node(0, 1), (2.3, 0.2, 0)) and np.allclose(node(1, 0), (2.3, 0.2, 0)),
       "Ortada birleştir şeritten çalıştı")
-for bid, prop, attr in (("OPT_SNAP_PTS", "minicad_snap_points", "snap_pts"),
-                        ("OPT_SNAP_EDGE", "minicad_snap_edges", "snap_edges"),
-                        ("OPT_SNAP_GUIDE", "minicad_snap_guides", "snap_guides")):
+for bid, prop, attr in (("OPT_SNAP_PTS", "blendcad_snap_points", "snap_pts"),
+                        ("OPT_SNAP_EDGE", "blendcad_snap_edges", "snap_edges"),
+                        ("OPT_SNAP_GUIDE", "blendcad_snap_guides", "snap_guides")):
     ra.dispatch(ctx, "BTN", {"id": bid})
     check(getattr(ctx.scene, prop) is False and getattr(op, attr) is False, f"{bid}: kapandı")
     ra.dispatch(ctx, "BTN", {"id": bid})

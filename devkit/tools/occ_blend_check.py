@@ -5,7 +5,7 @@ Model: kare taban + üstte daire; 4 düzlem üçgen, 4 köşe yaması (3 kenarl�
 Ölçülen: üçgen–köşe yaması ortak kenarında iki yüzün normalleri arasındaki açı."""
 import math, os, sys, tempfile, time
 import numpy as np
-_src = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "/home/claude/mini_cad")
+_src = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "/home/claude/blendcad")
 _pkg = tempfile.mkdtemp()
 os.makedirs(os.path.join(_pkg, "mc"))
 open(os.path.join(_pkg, "mc", "__init__.py"), "w").close()

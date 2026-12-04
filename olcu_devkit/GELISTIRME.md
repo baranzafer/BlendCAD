@@ -1,6 +1,6 @@
 # Ölçü Ustası — Geliştirme Notları (v1.0.0)
 
-Mini CAD'den bağımsız ayrı bir Blender eklentisi (`olcu_ustasi/`, extension id `olcu_ustasi`).
+BlendCAD'den bağımsız ayrı bir Blender eklentisi (`olcu_ustasi/`, extension id `olcu_ustasi`).
 Kurulum zip'i: `dist/olcu_ustasi_v1.0.0.zip` (dosyalar zip kökünde).
 
 ## Modül haritası

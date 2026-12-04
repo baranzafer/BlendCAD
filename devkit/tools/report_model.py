@@ -2,7 +2,7 @@
 
     from report_model import load_report, build_body
     rep = load_report("kayit.txt")
-    shape, info, segs = build_body(g, rep, "CAD_Govde")   # g = mini_cad geometry modülü
+    shape, info, segs = build_body(g, rep, "CAD_Govde")   # g = blendcad geometry modülü
 
 Rapordan okunanlar:
   * "Tel kafes eğrileri": her spline'ın bezier noktaları (nokta, sol / sağ tutamaç, dünya)

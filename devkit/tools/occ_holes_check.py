@@ -4,7 +4,7 @@ Model: B harfine benzer dış çizgi (doğrular + iki yay çıkıntısı) ve iki
 Ölçülen: yüz geçerli mi, alanı = dış alan − delik alanları mı, delik kenarları ortak mı."""
 import math, os, sys, tempfile
 import numpy as np
-_src = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "/home/claude/mini_cad")
+_src = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "/home/claude/blendcad")
 _pkg = tempfile.mkdtemp()
 os.makedirs(os.path.join(_pkg, "mc"))
 open(os.path.join(_pkg, "mc", "__init__.py"), "w").close()

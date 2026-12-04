@@ -2,7 +2,7 @@
 # Bitir'de eğriye nokta eklenip çakışık kısıtıyla bağlanır; eksen (X/Y/Z) ve düzlem
 # (Shift+X/Y/Z) kilidi hiç bozulmaz: kilitliyken eğrinin kilitle kesiştiği nokta yakalanır
 exec(open("t59.py").read().split('print("A) Bütün')[0])
-sfm = importlib.import_module("mini_cad.surfmath")
+sfm = importlib.import_module("blendcad.surfmath")
 
 def add_loop(pts):
     """Doğrudan objeye kapalı çokgen spline (düz kenarlar, tutamaçlar 1/3'te)."""

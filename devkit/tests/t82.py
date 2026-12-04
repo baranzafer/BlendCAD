@@ -1,8 +1,8 @@
 # v0.36.0: diş hesapları (threadmath, bpy / OCC'siz)
 import sys, types, importlib, math
-pkg = types.ModuleType("mini_cad"); pkg.__path__ = ["/home/claude/mini_cad"]; sys.modules["mini_cad"] = pkg
-tm = importlib.import_module("mini_cad.threadmath")
-hm = importlib.import_module("mini_cad.holemath")
+pkg = types.ModuleType("blendcad"); pkg.__path__ = ["/home/claude/blendcad"]; sys.modules["blendcad"] = pkg
+tm = importlib.import_module("blendcad.threadmath")
+hm = importlib.import_module("blendcad.holemath")
 fails = 0
 def check(ok, msg):
     global fails

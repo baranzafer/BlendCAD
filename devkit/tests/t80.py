@@ -1,9 +1,9 @@
 # v0.34.0: birleşim noktasını eğriler üzerinde kaydırma (slide.py, bpy'siz)
 import sys, types, importlib, math
 import numpy as np
-pkg = types.ModuleType("mini_cad"); pkg.__path__ = ["/home/claude/mini_cad"]; sys.modules["mini_cad"] = pkg
-sl = importlib.import_module("mini_cad.slide")
-sm = importlib.import_module("mini_cad.sketchmath")
+pkg = types.ModuleType("blendcad"); pkg.__path__ = ["/home/claude/blendcad"]; sys.modules["blendcad"] = pkg
+sl = importlib.import_module("blendcad.slide")
+sm = importlib.import_module("blendcad.sketchmath")
 fails = 0
 def check(ok, msg):
     global fails

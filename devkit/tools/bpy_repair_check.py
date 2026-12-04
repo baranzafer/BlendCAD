@@ -1,6 +1,6 @@
 """GERÇEK Blender + OCC: kusurlu yüzey sınırlarında teşhis ve kullanıcı onaylı onarım (v0.31.0).
 
-Kullanım: python bpy_repair_check.py <mini_cad'in üst klasörü>
+Kullanım: python bpy_repair_check.py <blendcad'in üst klasörü>
 
 Senaryolar (çizimde sık olanlar):
   A) taşan çizgi: sol kenar alttan taşıyor, alt kenarın ucu onun ortasına snap olmuş
@@ -32,12 +32,12 @@ def _raise(e):
     raise e
 
 
-addon_utils.enable("mini_cad", default_set=True, handle_error=_raise)
-from mini_cad import core, repair, ui  # noqa: E402
+addon_utils.enable("blendcad", default_set=True, handle_error=_raise)
+from blendcad import core, repair, ui  # noqa: E402
 
 C = bpy.context
 sc = C.scene
-C.preferences.addons["mini_cad"].preferences.background = False
+C.preferences.addons["blendcad"].preferences.background = False
 
 
 def curve(name, lines):
@@ -68,7 +68,7 @@ def run(title, ob, kinds_expected, new_body=True, refs=None):
             print("      ·", i["msg"])
     repair.fix(None)
     check(repair.PENDING["data"] is None, "onarım sonrası bekleyen sorun yok (yüzey oluştu)")
-    body = sc.minicad_target
+    body = sc.blendcad_target
     return body, n_obj
 
 
@@ -112,7 +112,7 @@ E = curve("E_Komsu", [((12, 0, Z), (13, 0, Z)), ((13, 0, Z), (13, 1, Z)), ((13, 
                       ((12, 1, Z), (12, 0, Z))])
 ok, msg = ui.apply_surface(C, "segs", [(E, i, 0) for i in range(4)], new_body=True)
 check(ok, "komşu gövde: ilk kare")
-body = sc.minicad_target
+body = sc.blendcad_target
 F = curve("E_Tasan", [((13, 0, Z), (14, 0, Z)), ((14, 0, Z), (14, 1.5, Z)),
                       ((14, 1, Z), (13, 1, Z))])
 refs = [(F, i, 0) for i in range(3)] + [(E, 1, 0)]
@@ -128,7 +128,7 @@ if sys.argv[-1].endswith(".png"):
     import os
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from pil_painter import PILPainter
-    from mini_cad import blendcad, ribbon, ribbon_actions as ra, ribbon_formspecs as fs
+    from blendcad import blendcad, ribbon, ribbon_actions as ra, ribbon_formspecs as fs
     H2 = curve("H_Gorsel", [((30, 0, Z), (31, 0, Z)), ((31, 0, Z), (31, 1, Z)),
                             ((31, 1, Z), (30.003, 1, Z)), ((30, 1, Z), (30, -0.3, Z))])
     ui.apply_surface(C, "segs", [(H2, i, 0) for i in range(4)], new_body=True)

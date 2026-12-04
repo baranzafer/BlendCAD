@@ -6,7 +6,7 @@ GeomFill_CoonsStyle'ı kübik harmanlamayla S biçimli sırt veriyordu (sapma 0.
 StretchStyle (doğrusal Coons) 0.0004. Keskin / Teğet / serbest hepsi denenir."""
 import math, os, sys, tempfile
 import numpy as np
-SRC = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "/home/claude/mini_cad")
+SRC = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "/home/claude/blendcad")
 pkg = tempfile.mkdtemp(); os.makedirs(os.path.join(pkg, "mc")); open(os.path.join(pkg, "mc", "__init__.py"), "w").close()
 for f in ("geometry.py", "errors.py"):
     os.symlink(os.path.join(SRC, f), os.path.join(pkg, "mc", f))

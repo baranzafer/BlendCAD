@@ -28,7 +28,7 @@ bpy.app.handlers.persistent = lambda f: f
 bpy.utils = NS(units=NS(to_value=lambda sys_, cat, t: float(t.replace("mm", "")) / 1000 if t.endswith("mm") else float(t.rstrip("m"))))
 undo = []; bpy.ops = NS(ed=NS(undo_push=lambda message="": undo.append(message)), object=NS(mode_set=lambda mode: None))
 import importlib
-draw = importlib.import_module("mini_cad.draw")
+draw = importlib.import_module("blendcad.draw")
 dm = draw.dm
 # eğri verisi
 class BP(NS): pass
@@ -57,13 +57,13 @@ P = np.array([[0.2,0,0,0],[0,0.2,0,0],[0,0,-0.01,0],[0,0,0,1]])
 area = NS(type="VIEW_3D", regions=[region], spaces=NS(active=NS(region_3d=NS(perspective_matrix=P.tolist(), view_distance=10.0, view_matrix=Mat(np.eye(4))))), tag_redraw=lambda: None)
 ctx = NS(area=area, visible_objects=[curve], preferences=NS(system=NS(ui_scale=1.0)), window_manager=NS(modal_handler_add=lambda op: None),
          workspace=NS(status_text_set=lambda t: None), scene=NS(cursor=NS(location=(0,0,0)), objects={"Tel": curve}, unit_settings=NS(system="METRIC", length_unit="METERS", scale_length=1.0),
-         ray_cast=lambda *a: (False, None, None, None, None, None), minicad_pick_plane=False, minicad_grid_snap=False), evaluated_depsgraph_get=lambda: None, active_object=curve, collection=None)
+         ray_cast=lambda *a: (False, None, None, None, None, None), blendcad_pick_plane=False, blendcad_grid_snap=False), evaluated_depsgraph_get=lambda: None, active_object=curve, collection=None)
 bpy.context = ctx; bpy.data = NS(objects={"Tel": curve})
 class _Objs(dict):
     def __iter__(s): return iter(s.values())
 bpy.data.objects = _Objs({"Tel": curve})
 core.fmt_len = lambda v: f"{v:.3f} m"
-op = draw.MINICAD_OT_draw.__new__(draw.MINICAD_OT_draw); op.report = lambda *a: None
+op = draw.BLENDCAD_OT_draw.__new__(draw.BLENDCAD_OT_draw); op.report = lambda *a: None
 op.invoke(ctx, NS())
 op._view_dir = lambda: np.array([0, 0, -1.0]); op._view_right = lambda: np.array([1.0, 0, 0])
 def ev(t, p=None, val="PRESS", uni="", shift=False, ctrl=False):
@@ -89,9 +89,9 @@ op.modal(ctx, ev("BACK_SPACE", None)); print("Backspace yayı geri aldı:", len(
 op.modal(ctx, ev("A", None)); click((2.6, 3.0)); print("doğru eklendi:", len(op.segs))
 c, k, i = move((2.03, 0.02)); print("başlangıca dön:", np.round(c, 3), k)
 called = {}
-uimod = types.ModuleType("mini_cad.ui")
+uimod = types.ModuleType("blendcad.ui")
 def apply_surface(c, kind, refs, new_body=False): called["refs"] = [(r[0].name, r[1], r[2]) for r in refs]; called["new"] = new_body; return True, "ok"
-uimod.apply_surface = apply_surface; uimod.get_target = lambda c: None; sys.modules["mini_cad.ui"] = uimod
+uimod.apply_surface = apply_surface; uimod.get_target = lambda c: None; sys.modules["blendcad.ui"] = uimod
 op.modal(ctx, ev("LEFTMOUSE", (2.03, 0.02)))
 op._finish_sketch(ctx); sp = cu.splines[-1]
 print("yazılan spline:", len(cu.splines), "| nokta:", len(sp.bezier_points), "| kapalı:", sp.use_cyclic_u, "| geri alma:", undo)

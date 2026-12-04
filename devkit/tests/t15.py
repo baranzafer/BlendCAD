@@ -1,5 +1,5 @@
 exec(open("t.py").read().split("def seg(")[0])
-from mini_cad import jobs
+from blendcad import jobs
 jobs.client().want_process=False
 import types
 NS=types.SimpleNamespace

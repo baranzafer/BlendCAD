@@ -1,5 +1,5 @@
 import re, math, time
-src=open("/home/claude/mini_cad/geometry.py",encoding="utf-8").read()
+src=open("/home/claude/blendcad/geometry.py",encoding="utf-8").read()
 m=re.search(r"def optimize_sizes\(.*?(?=\n\ndef |\Z)", src, re.S); ns={"math":math}; exec(m.group(0), ns)
 opt=ns["optimize_sizes"]
 mm=1e-3

@@ -2,7 +2,7 @@
 # Dikdörtgen desen, Dairesel desen, Ayna (seçim: tık / kutu)
 exec(open("t42.py").read().split("def tang():")[0])
 ctx.region = region
-sm = importlib.import_module("mini_cad.sketchmath")
+sm = importlib.import_module("blendcad.sketchmath")
 
 def check(cond, msg):
     print(("  tamam  " if cond else "  HATA   ") + msg)
@@ -13,7 +13,7 @@ def reset():
     cu.splines.clear(); curve.cad.constraints.clear(); cmod._last_pos.clear()
     op.sketch.clear(); op._hist_reset(); op.temp = op.temp_pick = None
     op.xsel, op.xnodes = set(), set()
-    ctx.scene.minicad_auto_constraints = True
+    ctx.scene.blendcad_auto_constraints = True
     op._set_plane("XY"); op._set_tool(ctx, "LINE"); op.dirty = True
 
 def rect(a, b):
@@ -135,7 +135,7 @@ print("K) Bitir ve çizim (stub)")
 key("RET", ctrl=True)
 check(len(cu.splines) == 2, f"yazıldı: {len(cu.splines)} spline")
 calls = []
-dx = importlib.import_module("mini_cad.draw_xform")
+dx = importlib.import_module("blendcad.draw_xform")
 for nm in ("_text", "_poly", "_marker", "_dashed"):
     setattr(dx, nm, (lambda nm: lambda *a, **k: calls.append(nm) or (10, 10))(nm))
 op._draw_rows = lambda *a: calls.append("rows")

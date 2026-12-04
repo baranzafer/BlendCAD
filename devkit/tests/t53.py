@@ -2,7 +2,7 @@
 # Simetrik (çizgiye göre), nokta-doğru uzaklığı; ölçü değeri düzenleme
 exec(open("t42.py").read().split("def tang():")[0])
 ctx.region = region
-ca = importlib.import_module("mini_cad.constraints_arcs")
+ca = importlib.import_module("blendcad.constraints_arcs")
 
 def check(cond, msg):
     print(("  tamam  " if cond else "  HATA   ") + msg)
@@ -12,7 +12,7 @@ def check(cond, msg):
 def reset():
     cu.splines.clear(); curve.cad.constraints.clear(); cmod._last_pos.clear()
     op.sketch.clear(); op.sk_points.clear(); op._hist_reset(); op.temp = op.temp_pick = None
-    ctx.scene.minicad_auto_constraints = False
+    ctx.scene.blendcad_auto_constraints = False
     op._set_plane("XY"); op._set_tool(ctx, "LINE"); op.dirty = True
 
 def co(si, i):
@@ -128,7 +128,7 @@ refl = p - 2 * ((p - a) - d * np.dot(p - a, d))
 check(last().kind == "SYMLINE" and last().ok and np.allclose(refl, q, atol=1e-6), f"doğruya göre simetrik: {np.round(p, 4)} ↔ {np.round(q, 4)}")
 
 print("G) Pürüzsüz (G2): doğru + spline (oto kısıtlar açık: uçlar çakışık, doğru yatay)")
-reset(); ctx.scene.minicad_auto_constraints = True
+reset(); ctx.scene.blendcad_auto_constraints = True
 line((0, 0), (2, 0))
 op._set_tool(ctx, "FIT"); click((2, 0)); click((3, 0.8)); click((4, 0.5)); key("RET")
 finish()
@@ -150,6 +150,6 @@ check(not last().ok and last().info, f"iki doğru: reddedilir ({last().info})")
 print("H) Simge / panel adları")
 for k in ("CONCENTRIC", "RADIUS", "SMOOTH", "SYMLINE", "PTLINE"):
     check(k in cmod.NAMES and k in cmod.ICON, f"{k}: {cmod.NAMES[k]}")
-pal = importlib.import_module("mini_cad.palette")
+pal = importlib.import_module("blendcad.palette")
 check(all(any(x[0] == k for x in pal.CONSTRAINTS) for k in ("DIM", "HORIZ", "VERT", "CONCENTRIC", "RADIUS", "SMOOTH", "SYMLINE")), "palet düğmeleri")
 print("t53 bitti")

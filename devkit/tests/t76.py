@@ -1,8 +1,8 @@
 # v0.30.0: sağ tık menüsü — taslak nesnesi / noktası (gerçek çizim aracı, stub görünüm)
 exec(open("t47.py").read().split('print("A) Kırp')[0])
-rib = importlib.import_module("mini_cad.ribbon")
-rs = importlib.import_module("mini_cad.ribbon_state")
-rc = importlib.import_module("mini_cad.ribbon_ctx")
+rib = importlib.import_module("blendcad.ribbon")
+rs = importlib.import_module("blendcad.ribbon_state")
+rc = importlib.import_module("blendcad.ribbon_ctx")
 rb = rib.Ribbon(1.0)
 rs.STATE.update(running=True, ribbon=rb, area=None)
 

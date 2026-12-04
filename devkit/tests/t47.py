@@ -1,7 +1,7 @@
 # v0.16.0 (Aşama 1): Değiştir araçları — Kırp / Uzat / Böl / Ötele / Köşe yuvarla / Pah
 exec(open("t42.py").read().split("def tang():")[0])
 ctx.region = region
-sm = importlib.import_module("mini_cad.sketchmath")
+sm = importlib.import_module("blendcad.sketchmath")
 
 def check(cond, msg):
     print(("  tamam  " if cond else "  HATA   ") + msg)
@@ -11,7 +11,7 @@ def check(cond, msg):
 def reset():
     cu.splines.clear(); curve.cad.constraints.clear(); cmod._last_pos.clear()
     op.sketch.clear(); op._hist_reset(); op.temp = op.temp_pick = None
-    ctx.scene.minicad_auto_constraints = True
+    ctx.scene.blendcad_auto_constraints = True
     op._set_plane("XY"); op._set_tool(ctx, "LINE"); op.dirty = True
 
 def rect_and_line():
@@ -137,7 +137,7 @@ check(all(c.ok for c in curve.cad.constraints), f"kısıtlar sağlanıyor: {[(c.
 
 print("J) Çizim fonksiyonları (stub)")
 calls = []
-dmod = importlib.import_module("mini_cad.draw_modify")
+dmod = importlib.import_module("blendcad.draw_modify")
 for nm in ("_text", "_poly", "_marker", "_dashed"):
     setattr(dmod, nm, (lambda nm: lambda *a, **k: calls.append(nm) or (10, 10))(nm))
 op._draw_rows = lambda *a: calls.append("rows")

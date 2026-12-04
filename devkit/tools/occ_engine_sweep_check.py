@@ -12,7 +12,7 @@ import os
 import sys
 import tempfile
 
-SRC = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "/home/claude/mini_cad")
+SRC = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "/home/claude/blendcad")
 pkg = tempfile.mkdtemp()
 os.makedirs(os.path.join(pkg, "mc"))
 open(os.path.join(pkg, "mc", "__init__.py"), "w").close()

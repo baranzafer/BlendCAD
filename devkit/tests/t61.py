@@ -3,8 +3,8 @@
 exec(open("t42.py").read().split("def tang():")[0])
 ctx.region = region
 import math
-split = importlib.import_module("mini_cad.split")
-sm = importlib.import_module("mini_cad.surfmath")
+split = importlib.import_module("blendcad.split")
+sm = importlib.import_module("blendcad.surfmath")
 
 def check(cond, msg):
     print(("  tamam  " if cond else "  HATA   ") + msg)
@@ -53,7 +53,7 @@ def setup(splines):
     body = NS(name="CAD", type="MESH", cad=NS(is_cad=True, patches=Coll(patchf), features=[], bevels=Coll(bevref), constraints=[], links=[],
               join_tol=1e-3, active_patch=0), matrix_world=I4, data=None)
     bpy.data.objects = Objs({"Tel": curve, "CAD": body})
-    ctx.active_object = body; ctx.scene.minicad_target = body; ctx.scene.objects = Objs({"Tel": curve, "CAD": body}); ctx.mode = "OBJECT"
+    ctx.active_object = body; ctx.scene.blendcad_target = body; ctx.scene.objects = Objs({"Tel": curve, "CAD": body}); ctx.mode = "OBJECT"
     return body
 
 def add_patch(body, refs, name):
@@ -167,7 +167,7 @@ add_patch(body, [(0,0),(1,0),(2,0),(3,0)], "Yüzey"); add_patch(body, [(0,1),(1,
 split.body_mesh = lambda ob: plane_mesh(0, 4, 0, 2)
 core.rebuild = lambda ob, preview=False: True
 ctx.window_manager = NS(modal_handler_add=lambda op: None); ctx.workspace = NS(status_text_set=lambda t: None)
-so = split.MINICAD_OT_split_surface.__new__(split.MINICAD_OT_split_surface); so.report = lambda *a: print("RAPOR", a)
+so = split.BLENDCAD_OT_split_surface.__new__(split.BLENDCAD_OT_split_surface); so.report = lambda *a: print("RAPOR", a)
 check(so.invoke(ctx, NS()) == {"RUNNING_MODAL"} and len(so.edges) == 7, f"araç açıldı, {len(so.edges)} kenar")
 def sev(t, p=None, val="PRESS", **kw):
     x, y = to_px(p) if p is not None else so.mouse
@@ -183,7 +183,7 @@ xs = sorted({round(float(p[0]), 6) for c in so.preview for p in c["pts"]})
 check(so.typed == "0.3" and xs == [0.6], f"yazılan oran 0.3: x = 0.6 ({xs})")
 check(split._parse_ratio("30") == 0.3 and split._parse_ratio("150") is None, "30 → %30; 150 geçersiz")
 so.modal(ctx, sev("LEFTMOUSE", (1.0, 0.0)))
-check(len(body.cad.patches) == 3 and undo[-1] == "Mini CAD: Yüzeyi Böl", "tık: bölündü, geri alma adımı")
+check(len(body.cad.patches) == 3 and undo[-1] == "BlendCAD: Yüzeyi Böl", "tık: bölündü, geri alma adımı")
 so.modal(ctx, sev("K")); check(so.mode == "KNIFE", "K: bıçak")
 so.modal(ctx, sev("MOUSEMOVE", (4.0, 0.0))); so.modal(ctx, sev("LEFTMOUSE", (4.0, 0.0)))
 check(len(so.knife) == 1 and np.allclose(so.knife[0], (4, 0, 0)), "köşeye yapıştı")
@@ -198,7 +198,7 @@ body = setup([mk_spline([(0,0,0),(2,0,0),(4,0,0),(6,0,0)]), mk_spline([(0,2,0),(
               mk_spline([(0,0,0),(0,2,0)]), mk_spline([(2,0,0),(2,2,0)]), mk_spline([(4,0,0),(4,2,0)]), mk_spline([(6,0,0),(6,2,0)])])
 add_patch(body, [(0,0),(1,0),(2,0),(3,0)], "A"); add_patch(body, [(0,1),(1,1),(3,0),(4,0)], "B"); add_patch(body, [(0,2),(1,2),(4,0),(5,0)], "C")
 split.body_mesh = lambda ob: plane_mesh(0, 6, 0, 2, 12)
-so = split.MINICAD_OT_split_surface.__new__(split.MINICAD_OT_split_surface); so.report = lambda *a: print("RAPOR", a)
+so = split.BLENDCAD_OT_split_surface.__new__(split.BLENDCAD_OT_split_surface); so.report = lambda *a: print("RAPOR", a)
 so.invoke(ctx, NS())
 so.modal(ctx, sev("K"))
 so.modal(ctx, sev("MOUSEMOVE", (1.0, 0.0))); so.modal(ctx, sev("LEFTMOUSE", (1.0, 0.0)))
@@ -219,7 +219,7 @@ body = setup([mk_spline([(0,0,0),(2,0,0),(2,2,0),(0,2,0)], cyclic=True), mk_spli
 add_patch(body, [(0,0),(0,1),(0,2),(0,3)], "Sol"); add_patch(body, [(1,0),(1,1),(1,2),(1,3)], "Sağ")
 mm = sm.Mesh(np.vstack([plane_mesh(0, 2, 0, 2).V, plane_mesh(4, 6, 0, 2).V]), np.vstack([plane_mesh(0, 2, 0, 2).T, plane_mesh(0, 2, 0, 2).T + 81]))
 split.body_mesh = lambda ob: mm
-so = split.MINICAD_OT_split_surface.__new__(split.MINICAD_OT_split_surface); so.report = lambda *a: print("RAPOR", a)
+so = split.BLENDCAD_OT_split_surface.__new__(split.BLENDCAD_OT_split_surface); so.report = lambda *a: print("RAPOR", a)
 so.invoke(ctx, NS()); so.modal(ctx, sev("K"))
 so.modal(ctx, sev("MOUSEMOVE", (1.0, 0.0))); so.modal(ctx, sev("LEFTMOUSE", (1.0, 0.0)))
 so.modal(ctx, sev("MOUSEMOVE", (5.0, 2.0)))
@@ -233,7 +233,7 @@ top, low = plane_mesh(0, 4, 0, 2), plane_mesh(1, 3, -1, 3)
 low.V[:, 2] = -1.0
 mm = sm.Mesh(np.vstack([top.V, low.V]), np.vstack([top.T, low.T + len(top.V)]))
 split.body_mesh = lambda ob: mm
-so = split.MINICAD_OT_split_surface.__new__(split.MINICAD_OT_split_surface); so.report = lambda *a: print("RAPOR", a)
+so = split.BLENDCAD_OT_split_surface.__new__(split.BLENDCAD_OT_split_surface); so.report = lambda *a: print("RAPOR", a)
 so.invoke(ctx, NS()); so.modal(ctx, sev("K")); so.modal(ctx, sev("V"))
 check(so.view_proj, "V: görünüş izdüşümü (çok yüzeyli yol)")
 so.modal(ctx, sev("MOUSEMOVE", (0.0, 1.0))); so.modal(ctx, sev("LEFTMOUSE", (0.0, 1.0)))

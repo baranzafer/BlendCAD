@@ -21,11 +21,11 @@ for name in ("gpu", "blf", "gpu_extras", "gpu_extras.batch"):
     m = types.ModuleType(name)
     sys.modules[name] = m
 sys.modules["gpu_extras.batch"].batch_for_shader = None
-pkg = types.ModuleType("mini_cad")
+pkg = types.ModuleType("blendcad")
 pkg.__path__ = [SRC]
-sys.modules["mini_cad"] = pkg
-ribbon = importlib.import_module("mini_cad.ribbon")
-data = importlib.import_module("mini_cad.ribbon_data")
+sys.modules["blendcad"] = pkg
+ribbon = importlib.import_module("blendcad.ribbon")
+data = importlib.import_module("blendcad.ribbon_data")
 
 
 TOP, LEFT = 52, 44            # saydam başlıklar (2 × 26 px) ve araç çubuğu
@@ -131,7 +131,7 @@ p.save(os.path.join(OUT, "00_simgeler.png"))
 print("tamam:", sorted(os.listdir(OUT)))
 
 # v0.30.0: sağ tık menüsü + bildirim merkezi
-notify = importlib.import_module("mini_cad.notify")
+notify = importlib.import_module("blendcad.notify")
 
 
 def ctx_frame(r, p, w, h):

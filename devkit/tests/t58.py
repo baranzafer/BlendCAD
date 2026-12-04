@@ -2,7 +2,7 @@
 # çizgileri delikli yüzey olarak alır, ızgara spot ışığı gibi yumuşak daire
 exec(open("t42.py").read().split("def tang():")[0])
 ctx.region = region
-sm = importlib.import_module("mini_cad.sketchmath")
+sm = importlib.import_module("blendcad.sketchmath")
 
 def check(cond, msg):
     print(("  tamam  " if cond else "  HATA   ") + msg)
@@ -13,7 +13,7 @@ def reset(auto=False):
     cu.splines.clear(); curve.cad.constraints.clear(); cmod._last_pos.clear()
     op.sketch.clear(); op.sk_points.clear(); op.sk_cons, op.sk_pats, op.skc = [], {}, []
     op._hist_reset(); op.temp = op.temp_pick = None; op.coord_mode = False
-    ctx.scene.minicad_auto_constraints = auto
+    ctx.scene.blendcad_auto_constraints = auto
     op._set_plane("XY"); op._set_tool(ctx, "LINE"); op.dirty = True
 
 def line(a, b):
@@ -94,7 +94,7 @@ e = op.skc[-1]
 check(e["kind"] == "RADIUS" and "Bitir" in e.get("info", "") or e["kind"] == "RADIUS", f"yay ölçüsü taslakta bekliyor: {e['kind']} {e.get('info')}")
 typ("2"); key("RET"); op._set_tool(ctx, "LINE")
 key("RET", ctrl=True)
-ca = importlib.import_module("mini_cad.constraints_arcs")
+ca = importlib.import_module("blendcad.constraints_arcs")
 rad = [c for c in curve.cad.constraints if c.kind == "RADIUS"]
 g = ca.arc_group(curve, len(cu.splines) - 1, 0)
 check(rad and rad[0].ok and abs(g["R"] - 2) < 1e-4, f"Bitir: yarıçap 2 uygulandı ({g['R']:.5f})")
@@ -104,9 +104,9 @@ op._set_tool(ctx, "RECT"); click((8, 0)); click((9, 1))         # ayrı, dışar
 click((0, 0)); click((4, 6))
 click((1, 1)); click((3, 2.5)); click((1, 3.5)); click((3, 5))   # son çizilen: bir delik
 got = {}
-uimod = types.ModuleType("mini_cad.ui")
+uimod = types.ModuleType("blendcad.ui")
 uimod.apply_surface = lambda context, kind, items, new_body=False: (got.setdefault("items", items), (True, "ok"))[1]
-sys.modules["mini_cad.ui"] = uimod
+sys.modules["blendcad.ui"] = uimod
 key("F")
 spl = sorted({si for _, si, _ in got.get("items", [])})
 check(len(spl) == 3 and len(got["items"]) == 12, f"F (son çizilen delik): dış + 2 delik birlikte ({len(spl)} spline, {len(got.get('items', []))} segment); dışarıdaki katılmadı")
@@ -114,7 +114,7 @@ reset(); op._set_tool(ctx, "RECT"); click((0, 0)); click((4, 6)); click((1, 1));
 click((8, 0)); click((9, 1)); got.clear(); key("F")
 check(len(got["items"]) == 4, "son çizilen ayrı kare: yalnızca o")
 print("I) Izgara: spot ışığı gibi daire")
-dmm = importlib.import_module("mini_cad.drawmath")
+dmm = importlib.import_module("blendcad.drawmath")
 check(dmm.grid_falloff(0, 6, 0.7) == 1.0 and dmm.grid_falloff(6, 6, 0.7) == 0.0 and 0 < dmm.grid_falloff(4, 6, 0.7) < 1, "geçiş: merkez 1, kenar 0, arada yumuşak")
 check(dmm.grid_falloff(5.9, 6, 0.0) == 1.0, "yumuşaklık 0: keskin kenar")
 segs = dmm.grid_segments((0.3, 0.2), (0, 0), 1.0, 6.0, 0.7)
@@ -126,9 +126,9 @@ class Sh:
     def bind(s): pass
     def uniform_float(s, *a): pass
 sys.modules["gpu"].shader = NS(from_builtin=lambda n: drawn.setdefault("shader", n) and Sh())
-dp = importlib.import_module("mini_cad.draw_plane")
+dp = importlib.import_module("blendcad.draw_plane")
 dp.batch_for_shader = lambda sh, kind, attrs: drawn.setdefault("attrs", attrs) and NS(draw=lambda sh: drawn.setdefault("drawn", True))
-ctx.scene.minicad_grid_alpha = 0.3; ctx.scene.minicad_grid_fade = 0.7; ctx.scene.minicad_grid_size = 6.0
+ctx.scene.blendcad_grid_alpha = 0.3; ctx.scene.blendcad_grid_fade = 0.7; ctx.scene.blendcad_grid_size = 6.0
 op.cursor = np.array([0.3, 0.2, 0.0]); op._grid_step = lambda p: 1.0
 op._draw_grid(region)
 check(drawn.get("shader") == "POLYLINE_SMOOTH_COLOR" and len(drawn["attrs"]["color"]) == len(drawn["attrs"]["pos"]) and drawn.get("drawn"), "renkli (köşe başına saydam) çizgilerle çizildi")

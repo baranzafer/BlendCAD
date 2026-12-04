@@ -2,7 +2,7 @@
 exec(open("t.py").read().split("def seg(")[0])
 import math, importlib
 import numpy as np
-solver = importlib.import_module("mini_cad.solver")
+solver = importlib.import_module("blendcad.solver")
 
 def check(cond, msg):
     print(("  tamam  " if cond else "  HATA   ") + msg)

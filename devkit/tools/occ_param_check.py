@@ -5,7 +5,7 @@ olmayan parçalar, tutamakları dengesiz tek bezier). Doğru yüzey yarım silin
 aynı açıdaki noktaları düz çizgiyle birleşir. Önce (v0.25.7) parçalar segment sayısına göre
 eşleşiyor, yüzey çapraz kırışıyor / katlanıyordu (kullanıcı: damla profilli tüp)."""
 import math, os, sys, tempfile, numpy as np
-_src = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "/home/claude/mini_cad")
+_src = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "/home/claude/blendcad")
 _pkg = tempfile.mkdtemp(); os.makedirs(os.path.join(_pkg, "mc")); open(os.path.join(_pkg, "mc", "__init__.py"), "w").close()
 for _f in ("geometry.py", "errors.py"): os.symlink(os.path.join(_src, _f), os.path.join(_pkg, "mc", _f))
 sys.path.insert(0, _pkg)

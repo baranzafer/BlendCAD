@@ -1,6 +1,6 @@
 """GERÇEK Blender + OCC: dişli delik ve vida / somun (v0.36.0).
 
-Kullanım: python bpy_thread_check.py <mini_cad'in üst klasörü> [çıktı klasörü (PNG)]
+Kullanım: python bpy_thread_check.py <blendcad'in üst klasörü> [çıktı klasörü (PNG)]
 
 Sahne mm (scale_length 0.001), kutu 40 × 30 × 12 mm.
 - Modellenmiş M6 dişli delik: kör ve geçen; çıkan hacim matkaptan büyük, diş tepe çapı
@@ -37,13 +37,13 @@ def _raise(e):
     raise e
 
 
-addon_utils.enable("mini_cad", default_set=True, handle_error=_raise)
-from mini_cad import core, hole as HL, thread as TH, threadmath as tm, ui  # noqa: E402
+addon_utils.enable("blendcad", default_set=True, handle_error=_raise)
+from blendcad import core, hole as HL, thread as TH, threadmath as tm, ui  # noqa: E402
 
 C = bpy.context
 sc = C.scene
 sc.unit_settings.scale_length = 0.001          # 1 birim = 1 mm
-C.preferences.addons["mini_cad"].preferences.background = False
+C.preferences.addons["blendcad"].preferences.background = False
 L, W, H = 40.0, 30.0, 12.0
 P = [(0, 0, 0), (L, 0, 0), (L, W, 0), (0, W, 0), (0, 0, H), (L, 0, H), (L, W, H), (0, W, H)]
 EDGES = [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5),
@@ -61,7 +61,7 @@ for a, b in EDGES:
 wire = bpy.data.objects.new("Tel", cu)
 sc.collection.objects.link(wire)
 ui.apply_surface(C, "segs", [(wire, i, 0) for i in FACES[0]], new_body=True)
-body = sc.minicad_target
+body = sc.blendcad_target
 for fc in FACES[1:]:
     ui.apply_surface(C, "segs", [(wire, i, 0) for i in fc])
 body.cad.lin_defl = 0.05
@@ -285,7 +285,7 @@ core.rebuild(ob)
 check(hf.ok and vol(ob) < v1, f"vidaya çapraz delik (kopilya): {hf.info[:40]}")
 # STEP
 path = os.path.join(OUT or "/tmp", "vida.step")
-from mini_cad import kernel  # noqa: E402,F401
+from blendcad import kernel  # noqa: E402,F401
 try:
     geo.write_step(eng._final[ob.name]["shape"], path, 1.0)
     check(os.path.getsize(path) > 10000, f"STEP yazıldı ({os.path.getsize(path)} bayt)")
@@ -296,12 +296,12 @@ except Exception as e:
 if OUT:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from pil_painter import PILPainter
-    from mini_cad import blendcad, ribbon, ribbon_actions as ra, ribbon_formspecs as fs_
+    from blendcad import blendcad, ribbon, ribbon_actions as ra, ribbon_formspecs as fs_
     clear()
     f = tapped(TOP, "ISO_M", "M6", fit="FDM")
     ra.form_state["hole_uid"] = f.uid
     ra.form_state["thr_adv_hole"] = [True]
-    sc.minicad_target = body
+    sc.blendcad_target = body
     for fid, name, tab in (("HOLE", "pencere_delik.png", "HOLE"),
                            ("BOLT", "pencere_vida.png", "HOLE")):
         if fid == "BOLT":

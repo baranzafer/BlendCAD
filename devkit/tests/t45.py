@@ -10,7 +10,7 @@ def check(cond, msg):
 def reset():
     cu.splines.clear(); curve.cad.constraints.clear(); cmod._last_pos.clear()
     op.sketch.clear(); op._hist_reset(); op.temp = op.temp_pick = None
-    ctx.scene.minicad_auto_constraints = True
+    ctx.scene.blendcad_auto_constraints = True
     op._set_plane("XY"); op._set_tool(ctx, "LINE"); op.dirty = True
 
 def to_temp(h):
@@ -80,7 +80,7 @@ op._draw_sketch3d = lambda r: drawn.append("3d"); op._draw_sketch2d = lambda r: 
 op._draw_plane_pick = lambda r: None; op._draw_offset3d = lambda r: None; op._draw_offset2d = lambda r: None
 op.palette.draw = lambda *a: None
 sys.modules["gpu"].state = NS(blend_set=lambda *a: None, depth_test_set=lambda *a: None)
-dr = importlib.import_module("mini_cad.draw_render")
+dr = importlib.import_module("blendcad.draw_render")
 for nm in ("_text", "_rect", "_dashed", "_poly", "_marker"):
     setattr(dr, nm, lambda *a, **k: (10, 10))
 key("G")

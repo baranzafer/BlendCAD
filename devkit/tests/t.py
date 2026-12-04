@@ -23,9 +23,9 @@ h=types.ModuleType("bpy.app.handlers"); h.persistent=lambda f:f
 sys.modules.update({"bpy":bpy,"bpy.app":bpy.app,"bpy.app.handlers":h})
 sys.path.insert(0,"/home/claude")
 import importlib
-pkg=types.ModuleType("mini_cad"); pkg.__path__=["/home/claude/mini_cad"]; sys.modules["mini_cad"]=pkg
-k=types.ModuleType("mini_cad.kernel"); sys.modules["mini_cad.kernel"]=k
-core=importlib.import_module("mini_cad.core")
+pkg=types.ModuleType("blendcad"); pkg.__path__=["/home/claude/blendcad"]; sys.modules["blendcad"]=pkg
+k=types.ModuleType("blendcad.kernel"); sys.modules["blendcad.kernel"]=k
+core=importlib.import_module("blendcad.core")
 def seg(a,b,tag,bez=True):
     a,b=V(*a),V(*b)
     p=[a,a+(b-a)/3,a+(b-a)*(2/3),b] if bez else [a,b]

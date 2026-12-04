@@ -1,16 +1,16 @@
 # v0.25.11: Çizimi Düzenle → "Çizimi Kapat" çizimi kaybetmez; sınırsız düzenle / kapat / tekrar
 # düzenle; düzenleme sürerken bağlı gövde dondurulur, bitince tel kafese göre yeniden hesaplanır
 exec(open("t59.py").read().split('print("A) Bütün')[0])
-dc = importlib.import_module("mini_cad.draw_common")
+dc = importlib.import_module("blendcad.draw_common")
 
 def open_tool():
-    o = draw.MINICAD_OT_draw.__new__(draw.MINICAD_OT_draw); o.report = lambda *a: None
+    o = draw.BLENDCAD_OT_draw.__new__(draw.BLENDCAD_OT_draw); o.report = lambda *a: None
     o.invoke(ctx, NS())
     return o
 
 def press_close():
-    """Paneldeki "Çizimi Kapat": araç açıkken minicad.draw yeniden çağrılır."""
-    o = draw.MINICAD_OT_draw.__new__(draw.MINICAD_OT_draw); o.report = lambda *a: None
+    """Paneldeki "Çizimi Kapat": araç açıkken blendcad.draw yeniden çağrılır."""
+    o = draw.BLENDCAD_OT_draw.__new__(draw.BLENDCAD_OT_draw); o.report = lambda *a: None
     return o.invoke(ctx, NS())
 
 print("A) Düzenle → Çizimi Kapat: çizim objeye geri yazılır")

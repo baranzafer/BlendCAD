@@ -1,6 +1,6 @@
 """GERÇEK Blender + OCC: delik aracı (v0.33.0) — çıkan hacim analitik formülle karşılaştırılır.
 
-Kullanım: python bpy_hole_check.py <mini_cad'in üst klasörü> [çıktı.png]
+Kullanım: python bpy_hole_check.py <blendcad'in üst klasörü> [çıktı.png]
 
 Kutu 1 × 0.6 × 0.4 (hacim 0.24). Üst yüzün ortasına (0.5, 0.3, 0.4) eksen -Z:
   düz tümüyle geçen · düz kör + 118° matkap ucu · düz kör düz dip · havşa başlı · havşalı ·
@@ -29,12 +29,12 @@ def _raise(e):
     raise e
 
 
-addon_utils.enable("mini_cad", default_set=True, handle_error=_raise)
-from mini_cad import core, holemath, ui  # noqa: E402
+addon_utils.enable("blendcad", default_set=True, handle_error=_raise)
+from blendcad import core, holemath, ui  # noqa: E402
 
 C = bpy.context
 sc = C.scene
-C.preferences.addons["mini_cad"].preferences.background = False
+C.preferences.addons["blendcad"].preferences.background = False
 L, W, H = 1.0, 0.6, 0.4
 P = [(0, 0, 0), (L, 0, 0), (L, W, 0), (0, W, 0), (0, 0, H), (L, 0, H), (L, W, H), (0, W, H)]
 EDGES = [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5),
@@ -52,7 +52,7 @@ for a, b in EDGES:
 wire = bpy.data.objects.new("Tel", cu)
 sc.collection.objects.link(wire)
 ui.apply_surface(C, "segs", [(wire, i, 0) for i in FACES[0]], new_body=True)
-body = sc.minicad_target
+body = sc.blendcad_target
 for fc in FACES[1:]:
     ui.apply_surface(C, "segs", [(wire, i, 0) for i in fc])
 core.rebuild(body)
@@ -151,7 +151,7 @@ check(not f.ok and "Model kaynaklı" in f.info, f"hatalı havşa başı: {f.info
 clear()
 
 # ---------------------------------------------------------------- araç parçaları
-from mini_cad import health, hole as hm  # noqa: E402
+from blendcad import health, hole as hm  # noqa: E402
 
 f = hm.new_feature(body, "SIMPLE")
 check(f.hole_thread == "NONE" and abs(f.hole_d - 0.02) < 1e-9,
@@ -217,7 +217,7 @@ if PNG:                                   # Delik penceresi (gerçek veriyle)
     import os
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from pil_painter import PILPainter
-    from mini_cad import blendcad, ribbon, ribbon_actions as ra, ribbon_formspecs as fs_
+    from blendcad import blendcad, ribbon, ribbon_actions as ra, ribbon_formspecs as fs_
     f.hole_thread = "M8"
     hm.apply_preset(f)
     h2 = f.hole_pts.add()

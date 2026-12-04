@@ -13,7 +13,7 @@ def typ2(t):
         op.modal(ctx, ev("ONE", None, uni=ch))
 
 op.sketch.clear(); op._hist_reset(); op._set_plane("XY"); op._set_tool(ctx, "LINE"); op.dirty = True
-ctx.scene.minicad_grid_snap = False; op.grid_on = False
+ctx.scene.blendcad_grid_snap = False; op.grid_on = False
 click((2.0, 2.0)); click((3.0, 3.0)); key("RET")          # yakalanacak taslak çizgisi
 op.dirty = True
 print("A) X kilidi: yalnızca X doğrultusunda")

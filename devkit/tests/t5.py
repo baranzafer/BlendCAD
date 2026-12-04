@@ -1,5 +1,5 @@
 import numpy as np, re
-src=open("/home/claude/mini_cad/geometry.py",encoding="utf-8").read()
+src=open("/home/claude/blendcad/geometry.py",encoding="utf-8").read()
 ns={"np":np}
 for fn in ["_reflect","_min_dist"]:
     m=re.search(r"def %s\(.*?(?=\n\ndef |\Z)"%fn, src, re.S); exec(m.group(0), ns)

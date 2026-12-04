@@ -1,6 +1,6 @@
 """GERÇEK Blender + OCC: kesişim noktasını eğriler üzerinde kaydırma (v0.34.0).
 
-Kullanım: python bpy_junction_check.py <mini_cad'in üst klasörü> [çıktı.png]
+Kullanım: python bpy_junction_check.py <blendcad'in üst klasörü> [çıktı.png]
 
 Kutu tel kafesinin üst köşesi (3 kenarın birleşimi) üst kenar boyunca kaydırılır;\nyüzeyler yeniden kurulur, gövde kapalı kalır, hacim beklenen yönde değişir.\n"""
 import math
@@ -25,12 +25,12 @@ def _raise(e):
     raise e
 
 
-addon_utils.enable("mini_cad", default_set=True, handle_error=_raise)
-from mini_cad import core, holemath, ui  # noqa: E402
+addon_utils.enable("blendcad", default_set=True, handle_error=_raise)
+from blendcad import core, holemath, ui  # noqa: E402
 
 C = bpy.context
 sc = C.scene
-C.preferences.addons["mini_cad"].preferences.background = False
+C.preferences.addons["blendcad"].preferences.background = False
 L, W, H = 1.0, 0.6, 0.4
 P = [(0, 0, 0), (L, 0, 0), (L, W, 0), (0, W, 0), (0, 0, H), (L, 0, H), (L, W, H), (0, W, H)]
 EDGES = [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5),
@@ -48,7 +48,7 @@ for a, b in EDGES:
 wire = bpy.data.objects.new("Tel", cu)
 sc.collection.objects.link(wire)
 ui.apply_surface(C, "segs", [(wire, i, 0) for i in FACES[0]], new_body=True)
-body = sc.minicad_target
+body = sc.blendcad_target
 for fc in FACES[1:]:
     ui.apply_surface(C, "segs", [(wire, i, 0) for i in fc])
 core.rebuild(body)
@@ -56,7 +56,7 @@ check("Kapalı katı" in body.cad.status, f"kutu: {body.cad.status}")
 eng = next(m for n, m in sys.modules.items()
            if isinstance(getattr(m, "_final", None), dict) and hasattr(m, "_bool_new"))
 geo = next(m for n, m in sys.modules.items() if n.endswith(".geometry") and hasattr(m, "apply_holes"))
-from mini_cad import draw_junction as dj, slide as sl  # noqa: E402
+from blendcad import draw_junction as dj, slide as sl  # noqa: E402
 import numpy as np  # noqa: E402
 
 

@@ -4,7 +4,7 @@ for n in ["gpu","gpu_extras","gpu_extras.batch"]:
     m=types.ModuleType(n); sys.modules[n]=m
 sys.modules["gpu_extras.batch"].batch_for_shader=None
 bpy.types.Operator=object; bpy.types.SpaceView3D=object
-pick=importlib.import_module("mini_cad.pick")
+pick=importlib.import_module("blendcad.pick")
 # overlapping: closed square edge AB and a second spline duplicating AB slightly higher z (closer to camera)
 dup=spline([A,B],False,[0,0])
 for b in dup.bezier_points: b.co.v[2]=0.1; b.handle_left.v[2]=0.1; b.handle_right.v[2]=0.1

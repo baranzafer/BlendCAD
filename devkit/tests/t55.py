@@ -3,9 +3,9 @@
 # kanal, düzenle araçlarında noktalar
 exec(open("t42.py").read().split("def tang():")[0])
 ctx.region = region
-ca = importlib.import_module("mini_cad.constraints_arcs")
-cg = importlib.import_module("mini_cad.constraints_glyphs")
-sm = importlib.import_module("mini_cad.sketchmath")
+ca = importlib.import_module("blendcad.constraints_arcs")
+cg = importlib.import_module("blendcad.constraints_glyphs")
+sm = importlib.import_module("blendcad.sketchmath")
 
 def check(cond, msg):
     print(("  tamam  " if cond else "  HATA   ") + msg)
@@ -16,7 +16,7 @@ def reset(auto=False):
     cu.splines.clear(); curve.cad.constraints.clear(); cmod._last_pos.clear()
     op.sketch.clear(); op.sk_points.clear(); op._hist_reset(); op.temp = op.temp_pick = None
     op.coord_mode = False
-    ctx.scene.minicad_auto_constraints = auto
+    ctx.scene.blendcad_auto_constraints = auto
     op._set_plane("XY"); op._set_tool(ctx, "LINE"); op.dirty = True
 
 def co(si, i):
@@ -192,7 +192,7 @@ print("J) Kısıt simgeleri / ölçü çizgileri çizimi (gpu stub)")
 reset(); line((0, 0), (2, 0)); op._set_tool(ctx, "CIRCLE"); click((5, 0)); click((6, 0)); finish()
 ctool("DIM"); click((1, 0)); key("RET"); key("ESC")
 ctool("DIM"); click((5, 1)); key("RET"); key("ESC")
-pal = importlib.import_module("mini_cad.palette")
+pal = importlib.import_module("blendcad.palette")
 drawn = []
 pal.rect = lambda *a: drawn.append("rect"); pal.text = lambda *a, **k: drawn.append("text")
 pal._lines = lambda seg, *a: drawn.append(("lines", len(seg))); pal.draw_icon = lambda *a: drawn.append("icon")

@@ -3,12 +3,12 @@
 exec(open("t.py").read().split("def seg(")[0])
 import types, importlib.util, time, json, numpy as np
 NS = types.SimpleNamespace
-spec = importlib.util.spec_from_file_location("mini_cad.geometry", "/tmp/fk/fakepkg/geometry.py")
-geo = importlib.util.module_from_spec(spec); sys.modules["mini_cad.geometry"] = geo; spec.loader.exec_module(geo)
+spec = importlib.util.spec_from_file_location("blendcad.geometry", "/tmp/fk/fakepkg/geometry.py")
+geo = importlib.util.module_from_spec(spec); sys.modules["blendcad.geometry"] = geo; spec.loader.exec_module(geo)
 core.kernel.kernel_available = lambda *a: True
 registered = []
 bpy.app.timers = NS(register=lambda f, first_interval=0: registered.append(f), is_registered=lambda f: f in registered)
-from mini_cad import jobs
+from blendcad import jobs
 cl = jobs.client(); cl.want_process = False
 writes = []; core.write_mesh = lambda me, v, t, n: writes.append(len(t)); core.link_wires = lambda o: None
 core._watched_objects = lambda p: []

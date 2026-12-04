@@ -19,11 +19,11 @@ check(c_rect.refs[0].spline < -1000 and c_line.refs[0].spline < -1000, "referans
 check(op.edit_obj == "Tel", "düzenlenen çizim hatırlandı")
 check(op.plane_mode == "LOCK" and op.locked is not None and op.locked.name == "XY" and op.phase == "DRAW", "çizim düzlemi XY'ye kilitlendi")
 line((3, 2), (4, 3))                                    # düzenlerken yeni çizgi
-ctx.scene.minicad_draw_target = "NEW"                   # hedef yeni eğri olsa da düzenlenen çizime yazılır
+ctx.scene.blendcad_draw_target = "NEW"                   # hedef yeni eğri olsa da düzenlenen çizime yazılır
 made = []
 op._new_curve = lambda context: made.append(1) or curve
 finish()
-ctx.scene.minicad_draw_target = "ACTIVE"
+ctx.scene.blendcad_draw_target = "ACTIVE"
 check(not made, "yeni eğri oluşturulmadı")
 check(len(cu.splines) == 4, f"Bitir: 4 spline ({len(cu.splines)})")
 check(c_rect.refs[0].spline == 1 and c_line.refs[0].spline == 2, f"sıra korundu: {c_rect.refs[0].spline}, {c_line.refs[0].spline}")
@@ -69,7 +69,7 @@ check(len(cu.splines) == 2 and np.allclose(co(0, 0), (0, 0, 0)) and np.allclose(
 print("E) Çizimi Düzenle komutu (Outliner / panel)")
 reset()
 line((0, 0), (2, 0)); finish()
-E = draw.MINICAD_OT_edit_sketch
+E = draw.BLENDCAD_OT_edit_sketch
 check(E.poll(ctx), "aktif eğri varken komut kullanılabilir")
 check(draw.edit_target(NS(active_object=None, selected_ids=[NS(type="MESH", matrix_world=I4), curve])) is curve, "Outliner seçiminden eğri bulunur")
 check(draw.edit_target(NS(active_object=None, selected_ids=[], selected_objects=[])) is None, "eğri yoksa komut kapalı")
@@ -83,13 +83,13 @@ check(len(cu.splines) == 1, "geri yazıldı")
 
 print("F) Çizim aracı edit_curve ile açılınca")
 draw._STATE["active"] = None
-op2 = draw.MINICAD_OT_draw.__new__(draw.MINICAD_OT_draw); op2.report = lambda *a: None
+op2 = draw.BLENDCAD_OT_draw.__new__(draw.BLENDCAD_OT_draw); op2.report = lambda *a: None
 op2.edit_curve = "Tel"
 op2.invoke(ctx, NS())
 check(len(op2.sketch) == 1 and len(cu.splines) == 0 and op2.edit_obj == "Tel" and op2.phase == "DRAW", "açılışta çizim taslağa alındı")
 calls = []
 draw._STATE["active"] = None
-bpy.ops.minicad = NS(draw=lambda *a, **k: calls.append(k))
+bpy.ops.blendcad = NS(draw=lambda *a, **k: calls.append(k))
 ctx.temp_override = lambda **k: __import__("contextlib").nullcontext()
 ctx.window = NS()
 eo.execute(ctx)

@@ -1,7 +1,7 @@
-# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.39.0)
+# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.40.0)
 
 > **Ad değişikliği (v0.27.0):** eklentinin görünen adı **BlendCAD** oldu. Paket kimliği
-> (`id = "mini_cad"`), klasör adı, `minicad.*` operatörleri ve `MINICAD_*` sınıfları
+> (`id = "blendcad"`), klasör adı, `blendcad.*` operatörleri ve `BLENDCAD_*` sınıfları
 > bilerek **değişmedi**: tercihler, kayıtlı .blend verisi ve testler bunlara bağlı.
 
 Bu dosya, projeyi **yeni bir sohbette** kaldığı yerden sürdürmek için yazıldı. Yeni sohbete
@@ -12,14 +12,19 @@ hangi dosyaya bakılacağını söyler.
 
 ## 0. Yeni sohbette nasıl başlanır
 
-Kod GitHub'da: `baranzafer/mini-cad` deposu, **`claude/focused-fermi-mcfxgu`** dalı (v0.39.0; v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
-- Eklenti `mini_cad/` klasöründe, testler ve araçlar `devkit/` klasöründe.
+Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/focused-fermi-mcfxgu`** dalı (v0.40.0; v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
+- Eklenti `blendcad/` klasöründe, testler ve araçlar `devkit/` klasöründe.
+- **Ad (v0.40.0):** proje BlendCAD. Depo `baranzafer/mini-cad` → `baranzafer/blendcad`, paket /
+  eklenti kimliği `mini_cad` → `blendcad`, operatörler `minicad.*` → `blendcad.*`, sınıflar
+  `MINICAD_*` → `BLENDCAD_*`, sahne ayarları `minicad_*` → `blendcad_*`, zip'ler
+  `blendcad_v….zip`. Kodda eski ad yalnızca uyumluluk için geçer (`compat.py`,
+  `kernel._old_site_dir`) ve eski dal adlarında. Yeni ad / kimlik yazarken hep `blendcad`.
 - Kurulum zip'leri `dist/` klasöründe.
 - Her sürüm ayrı bir commit.
 
 **A) Claude Code (web) ile — önerilen, zip gerekmez**
-1. Yeni oturumu `baranzafer/mini-cad` deposuyla aç.
-2. Açılış mesajı: "Mini CAD projesine devam ediyoruz. Kod `claude/focused-fermi-mcfxgu`
+1. Yeni oturumu `baranzafer/blendcad` deposuyla aç.
+2. Açılış mesajı: "BlendCAD projesine devam ediyoruz. Kod `claude/focused-fermi-mcfxgu`
    dalında; önce o dalı al ve DEVELOPMENT.md'yi oku." Ardından isteklerini yaz.
 3. Claude'un yapacağı kurulum:
    - Yeni oturumun kendi çalışma dalı farklı adda olabilir. O dal bu dalın son commit'inden
@@ -30,7 +35,7 @@ Kod GitHub'da: `baranzafer/mini-cad` deposu, **`claude/focused-fermi-mcfxgu`** d
      ```
    - Başlangıç durumu için testler çalıştırılır:
      ```bash
-     bash devkit/run_tests.sh mini_cad
+     bash devkit/run_tests.sh blendcad
      ```
    - Gerçek OCC denemesi gerekirse:
      ```bash
@@ -43,14 +48,14 @@ Kod GitHub'da: `baranzafer/mini-cad` deposu, **`claude/focused-fermi-mcfxgu`** d
    - commit ve push yapılır
 
 **B) Zip ile (Claude.ai sohbeti)**
-1. `dist/` klasöründeki iki zip'i yükle: `mini_cad_v0.X.zip` (eklenti) ve
-   `mini_cad_devkit_v0.X.zip` (testler + araçlar).
-2. Açılış mesajı: "Mini CAD projesine devam ediyoruz, önce DEVELOPMENT.md'yi oku."
+1. `dist/` klasöründeki iki zip'i yükle: `blendcad_v0.X.zip` (eklenti) ve
+   `blendcad_devkit_v0.X.zip` (testler + araçlar).
+2. Açılış mesajı: "BlendCAD projesine devam ediyoruz, önce DEVELOPMENT.md'yi oku."
 3. Kurulum:
    ```bash
-   mkdir -p /home/claude/mini_cad && cd /home/claude/mini_cad && unzip -o <eklenti zip>
+   mkdir -p /home/claude/blendcad && cd /home/claude/blendcad && unzip -o <eklenti zip>
    mkdir -p /home/claude/devkit && cd /home/claude/devkit && unzip -o <devkit zip>
-   bash /home/claude/devkit/run_tests.sh /home/claude/mini_cad
+   bash /home/claude/devkit/run_tests.sh /home/claude/blendcad
    ```
 
 **Beklenen başlangıç:** `t6.py` ve `t14.py` dışındaki her test **geçti** (bu ikisi v0.12'den
@@ -91,7 +96,7 @@ sürüm artırılır ve paketlenir (§8).
 
 ## 2. Ortam ve bağımlılıklar
 
-- Eklenti: Blender extension (`blender_manifest.toml`, `id = "mini_cad"`, GPL-3.0-or-later).
+- Eklenti: Blender extension (`blender_manifest.toml`, `id = "blendcad"`, GPL-3.0-or-later).
 - Çekirdek: **OCP 7.9** (`cadquery-ocp-novtk>=7.9.3,<8`). OCP 8, TColgp_* adlarını kaldırdığı
   için 7.9'a sabitli. `kernel.py`, eklentinin kendi `site-ocp79` klasörüne pip ile kurar ve
   yükler.
@@ -100,7 +105,7 @@ sürüm artırılır ve paketlenir (§8).
     (başlıkta atıf var);
   - snapmath.py: snap_math, GPL başlığıyla birebir kopya.
 
-  Manifest `copyright` satırında atıf var. Kullanıcı ileride Mini CAD'i Forge ile birlikte
+  Manifest `copyright` satırında atıf var. Kullanıcı ileride BlendCAD'i Forge ile birlikte
   çalıştırmak istiyor.
 - Motor testleri sahte geometriyle (`devkit/fake/geometry.py`) gerçek alt süreç üzerinden
   çalışır.
@@ -108,7 +113,7 @@ sürüm artırılır ve paketlenir (§8).
   denemesi için:
   ```bash
   python3 -m venv /tmp/occ && /tmp/occ/bin/pip install "cadquery-ocp-novtk>=7.9.3,<8" numpy
-  /tmp/occ/bin/python devkit/tools/occ_blend_check.py /home/claude/mini_cad
+  /tmp/occ/bin/python devkit/tools/occ_blend_check.py /home/claude/blendcad
   ```
   `geometry.py` değişikliklerini bu yolla ölçmek mümkün (OCC bilgisi gereken her iş için önerilir).
 
@@ -123,7 +128,7 @@ eğri / kısıt / özellik verisi
    │ core.gather()  bpy → düz veri (numpy, dict)
    ▼
 jobs.Client.submit / call ──── multiprocessing ────► engine.handle(cmd)
-   ▲                         (authkey: MINICAD_AUTH)     │ geometry.* (OCC)
+   ▲                         (authkey: BLENDCAD_AUTH)     │ geometry.* (OCC)
    │ poll() (zamanlayıcı)                                 ▼
 core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges, hayalet)
 ```
@@ -215,7 +220,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
   - Gövdenin kendisi (mesh) düzenleme modundayken `write_mesh` etkisiz kalıyor, sonuç sessizce
     kayboluyordu. `_apply` bunu görür: durum "Gövde düzenleme modunda: sonuç yazılamıyor…",
     `_edit_blocked`'a alınır; moddan çıkınca `on_depsgraph_update` tam hesap ister. Yenile
-    (`minicad.rebuild`) gövde düzenleme modundaysa önce obje moduna çıkar.
+    (`blendcad.rebuild`) gövde düzenleme modundaysa önce obje moduna çıkar.
 - **v0.25.13: fillet önbelleği ve fillet teşhisi** (kullanıcı raporu: kemik profilli gövdede
   kapak döngüsüne fillet; 1. B "ölçüyü küçült", 2. B panele eklendi ama uygulanmadı, durum
   satırında "Hatalı: 12562b42c5fc", ölçü büyütülünce "sonuç bozuk").
@@ -263,7 +268,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
        uzakta, en az 2 örnekte), iç kavis r'den dar, açı kenar boyunca sıfıra iniyor → GEO;
     3. küçük ölçü denemesi (r/10, tek yapım): olmuyorsa KERNEL (GEO bulgusu varsa "ayrıca"
        diye eklenir); oluyorsa GEO bulgusu varsa GEO, yoksa SIZE.
-    4. `deep=True` (panelde **Ayrıntılı Teşhis**, `minicad.diagnose_feature` →
+    4. `deep=True` (panelde **Ayrıntılı Teşhis**, `blendcad.diagnose_feature` →
        `props.diag_uid` → `job["deep"]`): SIZE'da sınır ölçü 4 adım ikiye bölmeyle aranır;
        KERNEL'de kenarlar tek tek denenir (hangisi olmuyor / hepsi tek tek oluyor = köşe
        birleşimi). Bütçe 40 sn.
@@ -298,7 +303,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
     eskiden "BOOLEAN olmayan = bevel" sayılan yerler (liste süzgeci, has_bevel, pick'in
     beveled kümesi) artık süpürmeyi bevel saymaz.
   - Akış: Kenar Seç'te yol kenarları + **P** (ya da panel düğmesi) → `ui.add_sweep`
-    (sahne `minicad_sweep_profile`, `minicad_sweep_type`); başarısız olsa da silinmez
+    (sahne `blendcad_sweep_profile`, `blendcad_sweep_type`); başarısız olsa da silinmez
     (yerleşim panelden ayarlanır). `core._sweep_stage` → motor `engine._sweep_stage` →
     `sweep.make_tool` → `geometry.apply_boolean` (aynala, yeni kenar fillet'i, `want_edges`
     ile sonraki fillet'ler süpürmenin kenarlarını seçebilir). Araç kenarları
@@ -443,7 +448,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
     `devkit/tools/ribbon_preview.py` ile PNG'ye dökülüp görsel olarak denetlenir.
   - `ribbon_data.py`: sekmeler (Eskiz · Kısıt · Yüzey · Katı · Delik · Vida · Araçlar), gruplar,
     düğmeler; her düğmede `title / desc / steps / key / status / variants / toggle`.
-    `status`: `ready` = Mini CAD'de karşılığı var (bağlanacak), `planned` = yeni (turuncu nokta).
+    `status`: `ready` = BlendCAD'de karşılığı var (bağlanacak), `planned` = yeni (turuncu nokta).
     `variants`: Inventor'daki açılır liste (sağ alt üçgen); seçilen tür düğmede kalır.
   - `ribbon_icons.py`: 3B özellik / delik / vida / araç simgeleri ([-1,1]² çizgi parçaları);
     2B çizim simgeleri `palette.icon_lines`'tan gelir.
@@ -455,7 +460,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
     - Tıklama → `Ribbon._emit` → `BLENDCAD_OT_workspace._on_action` →
       `ribbon_actions.dispatch(context, tür, öğe)`; dönen metin şeridin altında bildirim olur.
     - Çizim araçları (`DRAW_TOOLS`) ve kısıtlar (`CONS_TOOLS`, `C_` önekli) açık çizime
-      `_set_tool` ile verilir; çizim kapalıysa önce `minicad.draw` açılır (önce düzlem, sonra
+      `_set_tool` ile verilir; çizim kapalıysa önce `blendcad.draw` açılır (önce düzlem, sonra
       araç). Düzlem türleri palet mantığıyla (`_start_offset` / `_set_plane`). Eskiz: başlat
       (açıkken düzlemi yeniden seçtir), Seç, Bitir, Geri al, Taslağa al / Çizimi düzenle, Kapat.
     - **v0.29.0: araç pencereleri.** Ayar isteyen işlemler artık Blender açılır panelini
@@ -533,7 +538,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
   - **v0.30.0: Sil aracı** (`DELETE`, `draw_modify`): imlecin altındaki taslak nesnesinin
     tamamı (kesişimsiz kırpma: `sm.trim(..., [])`) ya da taslak noktası; sürükleyerek çoklu.
     Şeritte Eskiz ve Değiştir sekmelerinde (`DELETE_SK` kopyası aynı aracı açar).
-  - **v0.30.0: düzlem.** "Önce düzlem" (`minicad_pick_plane`) varsayılan kapalı: araçlar
+  - **v0.30.0: düzlem.** "Önce düzlem" (`blendcad_pick_plane`) varsayılan kapalı: araçlar
     otomatik düzlemle açılır; eski dosyalarda şerit ilk açılışta bir kez kapatılır
     (`blendcad._migrate_scene`). Eskiz başlat açıkça düzlem seçtirir (`start_plane="PICK"`).
     Geçici zemin (G) araç değişse de kalır; yalnız G ya da açık düzlem seçimi bitirir.
@@ -597,9 +602,9 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
     (`bool_edges`, GeoEdge) DEĞİŞMEDİ — kayıtlı dosyalardaki fillet referansları korunur.
   - **v0.33.0: Delik aracı** (Inventor Hole) — `holemath.py` (bpy / OCC'siz), `hole.py`
     (yerleştirme aracı), `geometry.hole_tool / apply_holes`, özellik `op = "HOLE"`.
-    - Veri: `MINICAD_Feature.hole_*` (tür SIMPLE / CBORE / CSINK / TAPPED, çap, derinlik,
+    - Veri: `BLENDCAD_Feature.hole_*` (tür SIMPLE / CBORE / CSINK / TAPPED, çap, derinlik,
       tümüyle geçen, uç açısı, yuva çapı / derinliği, havşa çapı / açısı, vida ölçüsü) ve
-      `hole_pts` (`MINICAD_HolePoint`: gövdenin YEREL koordinatında yer + malzemeye doğru
+      `hole_pts` (`BLENDCAD_HolePoint`: gövdenin YEREL koordinatında yer + malzemeye doğru
       eksen; gövde taşınınca delik de gider). `is_bevel` HOLE'u dışlar. İmza `_hole_key`.
     - Hesap: profil (r, s) eksen etrafında döndürülür (BRepPrimAPI_MakeRevol) ve tek
       boolean kesimle çıkarılır. Profil yüzeyin biraz üstünden başlar (çakışık yüz olmasın).
@@ -624,7 +629,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
       formülle 7 basamak aynı; delik ağzına 1 cm pah formülle aynı.
   - **v0.36.0: modellenmiş diş, dişli delik ve uyumlu vida / somun** — `threadmath.py`
     (bpy / OCC'siz), `threadgeo.py` (OCC), `thread.py` (Blender tarafı, operatör).
-    - Diş tanımı `core.MINICAD_Thread` (delikte `f.thr`, vida / somunda `ob.cad.part.thr`):
+    - Diş tanımı `core.BLENDCAD_Thread` (delikte `f.thr`, vida / somunda `ob.cad.part.thr`):
       standart (ISO metrik kaba / ince, UNC, UNF, BSW, BSP G, Tr, ACME, kare, Rd yuvarlak,
       S testere, Özel) + ölçü (StringProperty; listeler `threadmath.FAMILIES`), profil
       (üçgen / trapez / kare / yuvarlak / testere / eğri), anma çapı, adım, profil açısı,
@@ -716,7 +721,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
     malzemesinden) örtülür — diffuse alfa (Katı görünüm), Principled alfa + BLENDED (Malzeme
     önizlemesi), nesne rengi alfası; 1'e dönünce yuva veri bağlantısına döner, kullanıcının
     malzemesine dokunulmaz. Mesh yeniden yazılınca yeniden uygulanır. Sahne
-    `minicad_draw_ghost` / `minicad_draw_opacity`: çizim aracı açıkken bütün gövdeler saydam
+    `blendcad_draw_ghost` / `blendcad_draw_opacity`: çizim aracı açıkken bütün gövdeler saydam
     (Eskiz → Seçenekler → Saydam; Katı → Gövde → Saydamlık penceresi).
   - **v0.34.0: ekstrüzyon** (`extrude.py` araç, `geometry.apply_extrude`, özellik op
     EXTRUDE). Başlarken sorar: **Doğrusal** (BRepPrimAPI_MakePrism, yüz normali; birden çok
@@ -779,9 +784,10 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | Dosya | Satır | Görev |
 |---|---:|---|
 | `__init__.py` | 37 | Kayıt sırası: recorder → kernel → core → constraints → links → ui → panels → pick → draw → split → wire → bool_overlay |
-| `kernel.py` | 150 | OCP kurulumu / yükleme |
+| `kernel.py` | 150 | OCP kurulumu / yükleme; eski adla (mini_cad) indirilmiş çekirdek klasörü yeni klasör yokken kullanılır (`_old_site_dir`) |
+| `compat.py` | 50 | v0.40.0: eski (Mini CAD) .blend dosyalarında `minicad_*` sahne ayarlarını `blendcad_*`'a taşır (load_post) |
 | `engine.py` | 399 | bpy'siz OCC motoru (komut işleyici, önbellekler) |
-| `engine_host.py` | 52 | Alt süreç girişi; paketi sahte `minicad_engine` paketi olarak yükler |
+| `engine_host.py` | 52 | Alt süreç girişi; paketi sahte `blendcad_engine` paketi olarak yükler |
 | `jobs.py` | 380 | Süreç istemcisi (ensure / submit / call (bekleme sınırı, geç sonuç) / control / poll / stop / cancel / running / describe) |
 | `errors.py` | 2 | `CadError` |
 | `geometry.py` | 3180 | OCC işlemleri: yüzey kurucu, assemble, fillet / chamfer, boolean, mesh→katı, tessellate, STEP, kenar poligonları, hayalet fillet |
@@ -793,7 +799,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `constraints_arcs.py` | 302 | Yay kısıtları: yay grubu, sanal merkez, yayı yeniden kurma, Pürüzsüz (G2) eğrilik eşleme |
 | `draw_dims.py` | 414 | DimMixin: genel Ölçü aracı, ölçü değeri düzenleme, Yatay / Dikey, karışık referanslı seçim |
 | `constraints_glyphs.py` | 268 | Kısıt simgesi çizimi, `glyph_at` |
-| `draw.py` | 946 | **MINICAD_OT_draw** ana operatör: invoke, durum çubuğu, araç değiştirme, palet olayları, `modal` / `_modal_inner`, kayıt; **MINICAD_OT_edit_sketch** (Çizimi Düzenle) ve menü girişleri |
+| `draw.py` | 946 | **BLENDCAD_OT_draw** ana operatör: invoke, durum çubuğu, araç değiştirme, palet olayları, `modal` / `_modal_inner`, kayıt; **BLENDCAD_OT_edit_sketch** (Çizimi Düzenle) ve menü girişleri |
 | `draw_common.py` | 531 | Sabitler / renkler, ölçü ayrıştırma, `_Refs` (yakalama referansları), GPU yardımcıları, `_move_node` / `_move_handle`, araç tabloları |
 | `draw_plane.py` | 537 | PlaneMixin: düzlem seçimi (yön, sonra yükseklik), ızgara ve ızgara yakalama, düzleme bakış, geçici zemin (G) |
 | `draw_snap.py` | 965 | SnapMixin: nokta yakalama, çıkarım kılavuzları, kilitler, önizleme, T ile iz |
@@ -817,7 +823,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `drawmath.py` | 627 | bpy'siz çizim matematiği: düzlemler, doğru / yay / daire / dikdörtgen, B-spline→Bézier (Boehm), Catmull-Rom, kalem, kılavuz rafinesi |
 | `snapmath.py` | 410 | FORGE snap_math (GPL başlıklı kopya) |
 | `palette.py` | 615 | Kayan araç paleti (GPU): araç / düzlem / kısıt / taslak / hedef / seçenek düğmeleri, ikon çizgileri |
-| `split.py` | 1001 | **Yüzeyi Böl** (v0.25): kenara nokta ekleme (`insert_point`), yüzey sınırı (`PatchGeom`), döngü kesimi halkası (`ring_cuts`), bıçak (`knife_cut`), uygulama (`apply_cuts`, `split_patch`), modal araç `minicad.split_surface` |
+| `split.py` | 1001 | **Yüzeyi Böl** (v0.25): kenara nokta ekleme (`insert_point`), yüzey sınırı (`PatchGeom`), döngü kesimi halkası (`ring_cuts`), bıçak (`knife_cut`), uygulama (`apply_cuts`, `split_patch`), modal araç `blendcad.split_surface` |
 | `surfmath.py` | 442 | bpy'siz bölme matematiği: bezier bölme / en yakın parametre, kenar parametresi, Coons (3 / 4 kenar), üçgen ağda en yakın nokta ve ışın (`Mesh`), izdüşüm, bezier zinciri uydurma (`fit_chain`) |
 | `pick.py` | 642 | Kenar seçim modu (hover + tık), sarı gövde kenarları, B ile fillet, P ile profil süpürme |
 | `sweep.py` | 651 | **Profil Süpürme** (v0.26, bpy'siz, OCC): yol zinciri, profil yerleşimi, kenarı izleyen örgü (ThruSections), boru süpürme, açık profili dışarıdan kapatma |
@@ -829,7 +835,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `ribbon.py` | 760 | bpy'siz şerit: yerleşim, olaylar, açılır liste, açıklama kartı, bildirim, başlatıcı çizimi |
 | `ribbon_data.py` | 470 | Şerit içeriği: sekmeler, gruplar, düğmeler, kart metinleri |
 | `ribbon_icons.py` | 435 | 3B / delik / vida / araç / düzlem / seçenek simgeleri |
-| `ribbon_actions.py` | 420 | Şerit düğmeleri → Mini CAD işlevleri: çizim araçları, operatörler, açılır panel pencereleri, aç / kapa, düğme durumu |
+| `ribbon_actions.py` | 420 | Şerit düğmeleri → BlendCAD işlevleri: çizim araçları, operatörler, açılır panel pencereleri, aç / kapa, düğme durumu |
 | `ribbon_forms.py` | 846 | Araç pencereleri toolkit'i (bpy'siz): UI kurucusu, FormHost (olaylar, yazma, sürükleme, açılır liste, çizim) |
 | `ribbon_formspecs.py` | 604 | Araç pencerelerinin içerikleri (eski N paneli içeriği yeni tasarımla) |
 | `ribbon_ctx.py` | 625 | Bağlam: boşta üzerine gelme (eğri / yüzey), vurgu çizimi, sağ tık menülerinin içeriği ve eylemleri, çizim / kenar seçimi kancaları |
@@ -869,9 +875,9 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 
 ---
 
-## 5. Çizim aracı (`MINICAD_OT_draw`, `minicad.draw`)
+## 5. Çizim aracı (`BLENDCAD_OT_draw`, `blendcad.draw`)
 
-**Sınıf:** `MINICAD_OT_draw(SnapMixin, PlaneMixin, SketchMixin, EditMixin, ConstraintUIMixin,
+**Sınıf:** `BLENDCAD_OT_draw(SnapMixin, PlaneMixin, SketchMixin, EditMixin, ConstraintUIMixin,
 RenderMixin, ModifyMixin, TransformMixin, ShapeMixin, DimMixin, TextMixin, SketchConsMixin,
 SnapCtlMixin, SelectMixin, OrientMixin, KnifeMixin, bpy.types.Operator)`. Mixin'lerde **aynı adlı metot olmamalı** (v0.16'da
 `_offset_update` çakışması yakalandı). Kontrol:
@@ -882,7 +888,7 @@ SnapCtlMixin, SelectMixin, OrientMixin, KnifeMixin, bpy.types.Operator)`. Mixin'
 - `OFFSET`: 2/2 yükseklik. Fare, bir nokta ya da yazılan değerle belirlenir.
 - `DRAW`: çizim.
 
-`minicad_pick_plane` kapalıysa doğrudan DRAW fazından başlar.
+`blendcad_pick_plane` kapalıysa doğrudan DRAW fazından başlar.
 
 **Araçlar ve kısayollar:**
 
@@ -970,7 +976,7 @@ Diğer kısayollar:
 **Taslak modeli:**
 - Çizgiler `self.sketch` içinde hafızada tutulur. Bitir (`_finish_sketch`) hepsini hedef eğriye
   **yeni spline** olarak yazar.
-- Hedef `minicad_draw_target` ile seçilir: ACTIVE = mevcut / son eğri, NEW = her Bitir'de yeni
+- Hedef `blendcad_draw_target` ile seçilir: ACTIVE = mevcut / son eğri, NEW = her Bitir'de yeni
   eğri.
 - Var olan spline sırası **asla değişmez**; yüzeylerin kenar referansları buna dayanıyor.
 - Oto kısıtlar **yalnızca sağlanıyorsa** yazılır (`constraints.satisfied`).
@@ -1020,7 +1026,7 @@ Diğer kısayollar:
 
 **Izgara** (v0.22.0): imleç çevresinde dairesel, kenara doğru yumuşak silikleşen ızgara
 (`drawmath.grid_segments` / `grid_falloff`, `POLYLINE_SMOOTH_COLOR`). Ayarlar:
-`minicad_grid_alpha` (görünürlük), `minicad_grid_fade` (yumuşaklık), `minicad_grid_size`
+`blendcad_grid_alpha` (görünürlük), `blendcad_grid_fade` (yumuşaklık), `blendcad_grid_size`
 (yarıçap, ızgara aralığı cinsinden).
 
 **v0.21.0: taslak ↔ kaydedilmiş eğri bağları**
@@ -1050,7 +1056,7 @@ Diğer kısayollar:
   - Kullananlar:
     - Ayna: ayna noktaları gerçek bir doğrunun uçlarıysa, düğüm çiftleri için SYMLINE.
     - Köşe yuvarla: aynı oturumda aynı yarıçapla yapılan yaylar ilkine EQUAL (`fillet_eq`).
-- **İlişkiler** (`core.MINICAD_Link`, `links.py`, tel kafes eğrisinin `cad.links`'i):
+- **İlişkiler** (`core.BLENDCAD_Link`, `links.py`, tel kafes eğrisinin `cad.links`'i):
   - Desen: kaynak / kopyalar `pat = (id, "src"|"copy", örnek, j)` etiketi alır, tanım
     `sk_pats[id]`'de tutulur. Bitir'de kaynak ve kopyalar eksiksiz ve aynı objedeyse RPAT /
     CPAT kaydı oluşur. Taslakta düzenlenen kopya etiketini kaybeder → ilişki kurulmaz.
@@ -1119,16 +1125,16 @@ Diğer kısayollar:
 - Kaydedilmiş (Bitir'lenmiş, "2. aşama") bir çizim, yani eğri objesinin tamamı yeniden taslağa
   ("1. aşama") alınır.
 - Giriş yolları:
-  - Outliner'da eğriye sağ tık → **Mini CAD: Çizimi Düzenle** (`OUTLINER_MT_object`).
+  - Outliner'da eğriye sağ tık → **BlendCAD: Çizimi Düzenle** (`OUTLINER_MT_object`).
   - 3D görünümde nesne sağ tık menüsü (`VIEW3D_MT_object_context_menu`).
   - Gövde panelinde aktif eğri varken **Çizimi Düzenle: <ad>** düğmesi.
   - Çizim aracında Taslağa al (EDITSK) + **Shift+tık**.
-- Komut `minicad.edit_sketch` (`draw.MINICAD_OT_edit_sketch`):
+- Komut `blendcad.edit_sketch` (`draw.BLENDCAD_OT_edit_sketch`):
   - Hedef `draw.edit_target`: ad, Outliner seçimi (`selected_ids`), aktif obje, seçili objeler.
-  - Önce `ed.undo_push("Mini CAD: Çizimi Düzenle")` yapılır: Bitir'den sonra Ctrl+Z
+  - Önce `ed.undo_push("BlendCAD: Çizimi Düzenle")` yapılır: Bitir'den sonra Ctrl+Z
     düzenleme öncesine döner.
   - Çizim aracı açıksa taslağa eklenir (aynı çizim ikinci kez alınmaz). Kapalıysa en büyük 3D
-    görünümde `minicad.draw(edit_curve=ad)` açılır (`_view3d`, `temp_override`).
+    görünümde `blendcad.draw(edit_curve=ad)` açılır (`_view3d`, `temp_override`).
 - `_edit_load_all`:
   - ≥2 noktalı bütün bezier spline'lar sırayla taslağa alınır, her biri kendi `token`ını
     alır (`edit_src`). Tek noktalı (Nokta) ve bezier olmayan spline'lar objede kalır,
@@ -1279,7 +1285,7 @@ Diğer kısayollar:
 - Kılavuzlar (snapmath): yatay / dikey, paralel / dik, devam, uç / orta / merkez hizası, doğru
   uzantısı, teğet uzantı, yay çemberi boyunca devam.
 - Hepsi **zayıf mıknatıs**; çizimi engellemez. Öncelik `PRIORITY` tablosuyla belirlenir.
-- Izgara yakalaması da zayıftır. Görünürlüğü `minicad_grid_alpha` ile ayarlanır; yakalama yine
+- Izgara yakalaması da zayıftır. Görünürlüğü `blendcad_grid_alpha` ile ayarlanır; yakalama yine
   çalışır.
 
 **Yay ölçü girişi** (v0.25.3; önce yay araçlarında `FIELDS = (None, None)` idi: ölçü kutusu R /
@@ -1340,14 +1346,14 @@ ayarında zorluk çıkarıyor, çizerken sık sık açıp kapatabilmeliyim"):
   başlangıç), **F6** Kenar ("Yakın" ve kilitli "Eğri" kesişimi), **F7** Kılavuz (yatay / dikey /
   paralel / dik / hiza / uzantı / yay devamı; kapalıyken Shift yine 15° adım verir), **I** Izgara,
   **F8** hepsi. Ctrl basılıyken hepsi geçici kapalı. Durum sahneye yazılır
-  (`minicad_snap_points`, `minicad_snap_edges`, `minicad_snap_guides`, `minicad_grid_snap`),
+  (`blendcad_snap_points`, `blendcad_snap_edges`, `blendcad_snap_guides`, `blendcad_grid_snap`),
   araç her `_update`'te `_snapctl_sync` ile okur; şerit / ayarlar formu da aynı ayarları değiştirir.
 - **Yakalama çubuğu:** DRAW fazında görünümün alt ortasında beş düğme (tıkla aç / kapa,
   üstünde ipucu, Ctrl basılıyken "geçici kapalı" yazısı). Sol alttaki bildirim merkezi
   (`notify.CENTER.box`) alttaysa onun sağına kayar.
 - **Sürüklerken:** F5–F8 ve (yazılan değer yoksa) I, taslak noktası sürüklenirken de çalışır;
   sürükleme hemen yeni ayarla yeniden uygulanır (hassas eğri ayarı için ızgarayı kapat).
-- **Uç mıknatısı:** `MAGNET_KINDS` (Uç / Nokta / Başlangıç) noktaları `minicad_snap_radius`
+- **Uç mıknatısı:** `MAGNET_KINDS` (Uç / Nokta / Başlangıç) noktaları `blendcad_snap_radius`
   (varsayılan 24 px, 8–80) içinde, imleç tam üstünde olmasa da yakalanır. Normal yarıçap
   içindeki noktalar önceliğe göre kazanır; yoksa en yakın mıknatıs noktası, kesişimden sonra ve
   "Yakın" kenar yakalamasından **önce** gelir. Izgara açıkken de uç önce gelir. Sürüklemede
@@ -1400,13 +1406,13 @@ snap oluyor, hassas oynatmada fazla yer değiştiriyor"): sürükleme başında 
 farkı (`sk_drag["grab"]`, `EditMixin._grab_offset`, sürükleme düzleminde) saklanır; serbest
 sürüklemede ve X / Y / Z kilidinde (eksendeki payı) çıkarılır. Öğe imlecin altına atlamaz,
 farenin hareketi kadar kayar (pivot okuna basınca da). Nokta / kenar / ızgara yakalaması yine
-imlece göre çalışır ve yakalanan noktaya tam oturur. `minicad_drag_relative` (varsayılan açık;
+imlece göre çalışır ve yakalanan noktaya tam oturur. `blendcad_drag_relative` (varsayılan açık;
 Ayarlar → Pivot) kapatılırsa eski davranış.
 
 **Pivot yönelimi (v0.38.0, `draw_orient.py`;** kullanıcı: "nokta(lar)ı oynatırken pivota
 Transform Orientations seçenekleri"):
 - Global, Yerel (düzenlenen / etkin obje), Normal (noktada teğet = X, düzlem normali = Z; köşede
-  gelen + giden ortalaması), Görünüm, 3B imleç, Çizim düzlemi. `minicad_orient` sahne ayarı.
+  gelen + giden ortalaması), Görünüm, 3B imleç, Çizim düzlemi. `blendcad_orient` sahne ayarı.
 - Değiştirme: **virgül** (Shift+virgül: geri; yazılan değer yokken), pivotun altındaki yönelim
   yazısına tık, seçim menüsü (Pivot yönelimi), ayarlar formu / eski panel.
 - Pivot okları seçili yönelimde çizilir, oka basıp sürükleyince o eksende taşınır.
@@ -1429,17 +1435,17 @@ yerine görüş alanında çekilen çizgiyle kesişim noktasını anında bölen
   kısıt referansları eşlenir); aynı parçadaki kesimler sondan başa (t yeniden ölçeklenir).
   Blender geri alma adımı "BlendCAD: Kes".
 
-**Sahne ayarları:** `minicad_grid_snap`, `minicad_grid_alpha`, `minicad_draw_target`,
-`minicad_look_at`, `minicad_pick_plane`, `minicad_auto_constraints`,
-`minicad_show_constraints`, `minicad_snap_points`, `minicad_snap_edges`,
-`minicad_snap_guides`, `minicad_snap_radius` (v0.37.0), `minicad_orient` (v0.38.0), `minicad_drag_relative` (v0.39.0).
+**Sahne ayarları:** `blendcad_grid_snap`, `blendcad_grid_alpha`, `blendcad_draw_target`,
+`blendcad_look_at`, `blendcad_pick_plane`, `blendcad_auto_constraints`,
+`blendcad_show_constraints`, `blendcad_snap_points`, `blendcad_snap_edges`,
+`blendcad_snap_guides`, `blendcad_snap_radius` (v0.37.0), `blendcad_orient` (v0.38.0), `blendcad_drag_relative` (v0.39.0).
 
 ---
 
 ## 6. Kısıtlar
 
 - **Saklama ve türler:**
-  - İlk referansın eğri objesinde, `obj.cad.constraints` (core.MINICAD_Constraint, CRef ile)
+  - İlk referansın eğri objesinde, `obj.cad.constraints` (core.BLENDCAD_Constraint, CRef ile)
     saklanır.
   - Türler: AXIS, PARALLEL, PERP, COLLINEAR, EQUAL, DISTANCE, ANGLE, FIX, COINCIDENT,
     SYMMETRIC, TANGENT; v0.19: CONCENTRIC, RADIUS, SMOOTH, SYMLINE, PTLINE, LINEDIST.
@@ -1526,18 +1532,18 @@ yerine görüş alanında çekilen çizgiyle kesişim noktasını anında bölen
 
 - `recorder.py` stdout ve stderr'i bir halka tampona yansıtır (`_Tee`).
 - Ctrl+Alt+R'ye basılınca:
-  - `minicad_rec_seconds` (varsayılan 3) saniye kayıt yapılır.
+  - `blendcad_rec_seconds` (varsayılan 3) saniye kayıt yapılır.
   - Son 60 saniyelik log ve anlık durum toplanır. Anlık durum: CAD gövdeleri, eğriler,
     kısıtlar, çizim aracının faz / taslak / iz / sürükleme durumu.
 - Rapor panoya kopyalanır ve eklentinin `reports` klasörüne .txt olarak yazılır.
-- `minicad_rec_shot` açıksa ekran görüntüsü de alınır.
+- `blendcad_rec_shot` açıksa ekran görüntüsü de alınır.
 
 ---
 
 ## 8. Test, doğrulama ve paketleme iş akışı
 
 ```bash
-bash /home/claude/devkit/run_tests.sh /home/claude/mini_cad
+bash /home/claude/devkit/run_tests.sh /home/claude/blendcad
 ```
 
 Betiğin yaptıkları:
@@ -1595,20 +1601,21 @@ Betiğin yaptıkları:
 | t71 | BlendCAD şeridi (sahte ressam): veri ve simge bütünlüğü, yerleşim, sekme, kart zamanlaması (gecikme / genişleme / sıcak geçiş), açılır liste ve tür seçimi, araç seçimi + bildirim, aç / kapa, daralt / kapat, dar görünümde kaydırma, başlatıcı konumu |
 | t72 | Şerit işlevleri (sahte bpy / çizim / kenar seçimi): bütün hazır düğmeler bağlı, çizim kapalıyken araç → çizim açılır + araç, düzlemler, eskiz komutları, aç / kapa sahne ayarları, açılır pencereler, poll hatası iletisi, etkin aracın / türün şeride yansıması, başlık örtüşmesine göre yerleşim, küçük düğmeler |
 | t73 | Araç pencereleri (sahte veri): devre dışı alan, onay kutusu, ok / sürükle / tıkla-yaz / sınır / geçersiz değer / Tab / Esc, açı derece, bölmeli seçim, enum ve obje açılır listesi, düğmeler, liste (seçim, satır içi onay kutusu, kaydırma), uzun yazı, kapatma, alçak görünümde kaydırma, şeritle birlikte olay yönlendirme |
-| tools/bpy_model_check.py | **GERÇEK Blender 5.x (bpy modülü) + GERÇEK OCC**: tel kafesten kutu → 6 yüzey → kapalı katı; Gövde, Yüzeyler, Fillet (ölçü yaz, Pah), Boolean (obje listesi, ekle → delik), İşlem sırası, Simetri, Ayarlar, Kısıtlar, Çekirdek, Mesh → tel kafes, Kenar seçimi, Süpürme pencereleri kendi denetimleriyle kullanılır, her biri PNG'ye çizilir, STEP yazılır. `python3 -m venv v && v/bin/pip install bpy "cadquery-ocp-novtk>=7.9.3,<8" pillow` sonra `v/bin/python devkit/tools/bpy_model_check.py <mini_cad'in üst klasörü> <çıktı>` |
+| tools/bpy_model_check.py | **GERÇEK Blender 5.x (bpy modülü) + GERÇEK OCC**: tel kafesten kutu → 6 yüzey → kapalı katı; Gövde, Yüzeyler, Fillet (ölçü yaz, Pah), Boolean (obje listesi, ekle → delik), İşlem sırası, Simetri, Ayarlar, Kısıtlar, Çekirdek, Mesh → tel kafes, Kenar seçimi, Süpürme pencereleri kendi denetimleriyle kullanılır, her biri PNG'ye çizilir, STEP yazılır. `python3 -m venv v && v/bin/pip install bpy "cadquery-ocp-novtk>=7.9.3,<8" pillow` sonra `v/bin/python devkit/tools/bpy_model_check.py <blendcad'in üst klasörü> <çıktı>` |
 | t74 | Sil aracı: kesişen doğrunun tamamı, dikdörtgenin tam kenarı (kesişimde bölünmez), sürükleyerek çoklu, taslak noktası, Ctrl+Z |
 | t75 | Bildirim merkezi: önem derecesi, tekrar etmeyen ileti, 45 sn, süren durum (değişmezse zaman ilerlemez, düzelince kalkar, kapatılınca geri gelmez), çarpı, grup sınırı, şerit iletileri merkeze |
 | t76 | Sağ tık menüsü gerçek çizim aracında: vurgu, menü öğeleri, Sil, Yatay kısıtı, Taşı (seçili + temel nokta adımı), nokta menüsü, çizerken sağ tık eskisi gibi, şerit kapalıyken menü yok |
 | t77 | Yüzey sınırı teşhisi: kusursuz kare, taşan çizgi (TJUNC → EXTRA), 3 mm boşluk (20 cm değil), çift kenar, çok kısa parça, köşesiz kenara snap (iki yüzey), dal, plan (bütün adımlar, veri değişmez) |
-| tools/bpy_repair_check.py | GERÇEK Blender + OCC: kusurlu sınırlarda teşhis + onaylı onarım + yüzey; komşu gövde; Vazgeç; isteğe bağlı pencere PNG'si (`... <mini_cad üstü> <çıktı.png>`) |
+| tools/bpy_repair_check.py | GERÇEK Blender + OCC: kusurlu sınırlarda teşhis + onaylı onarım + yüzey; komşu gövde; Vazgeç; isteğe bağlı pencere PNG'si (`... <blendcad üstü> <çıktı.png>`) |
 | t78 | Tel kafes taraması: temiz kare, uzak açık uçlar, kapalı köşeye yakın uç (yalnız serbest uç), T-birleşim, üst üste kenar, sıfır boy (çift sayılmaz), birlikte birden çok bulgu |
 | tools/bpy_health_check.py | GERÇEK Blender + OCC: fillet çok büyük → en büyük ölçü önerisi → uygulanır; büyük fillet uyarısı; çakışık yüzlü boolean → aracı kaydır; etkisiz boolean; yakın uç, kenar ortası uç, sıfır boy nokta düzeltmeleri; açık kabuk işaretleri; isteğe bağlı Öneriler PNG'si |
 | t79 | Delik hesapları: Pappus hacmi (düz, kör uçlu, düz dip, havşa başlı, havşalı), profil yüzeyin üstünden başlar, geçersiz değerler, ISO tabloları, birim ölçeği, açıklama |
 | tools/bpy_hole_check.py | GERÇEK Blender + OCC: her delik türünde çıkan hacim = analitik; iki delik; yatay delik; ağza pah; hatalı havşa; ön ayarlar (M8); yakalama adayları; yanı delen delik → içeri kaydır; hatalı delik önerisi; isteğe bağlı Delik penceresi PNG'si |
+| t85 | Ad değişikliği uyumluluğu (v0.40.0): eski `minicad_*` sahne ayarlarının taşınması (yeni varsa korunur, iki kez çalışma), eski çekirdek klasörünün bulunması (uzantı ve scripts/ yolları) |
 | t84 | Tutamaç türleri (Otomatik / Vektör / Hizalı / Serbest / geçiş, doğru ⇄ eğri, sürüklemede yeniden hesap, Otomatik → Hizalı, V menüsü, Bitir ve Taslağa al), pivot yönelimleri (virgül, Normal, ok ile ve X X ile eksen, Shift+X X düzlem, yazıya tık, menü), Kes (Shift+K, farklı derinlik, daire: iki yay / tek nokta, tıkla–tıkla, Esc, 15°, kaydedilmiş eğriye düğüm, aynı parçaya iki kesim), göreli sürükleme (v0.39.0: nokta, tutamaç, X kilidi, ayar kapalı) |
 | t83 | Yakalama denetimi ve nokta seçimi (v0.37.0): uç mıknatısı (yarıçap ayarı, ızgaraya karşı), F5–F8, yakalama çubuğu, sürüklerken I, Seç'te kutu / Shift / tık, çoklu sürükleme ve geri alma, Birleştir (ilkine / sonuncuya / ortada), çizgi kapanması ve sıfır boylu parça, boş taslakta Blender'a geçiş, şerit MERGE menüsü ve yakalama düğmeleri |
 | t82 | Diş hesapları: standartlar, bütün ölçülerde profil adıma sığar (boşluk 0 / 0.1P / 0.2P), aşırı boşluk reddi, ofset yönleri, sivri tepe ilmek temizliği, yuvarlak / özel / testere profili, matkap ve kavrama, geçme payları, Pappus, baş / somun / boy tabloları, ağız pahı ve havşa üstü pay |
-| tools/bpy_thread_check.py | GERÇEK Blender + OCC: modellenmiş dişli delikler (kör / geçen, 10 standart, eğriden özel profil, sol el 2 ağız, ağız pahı), uyumlu vida ve somun (yer, boy, delikle birlikte değişme, boşluk / genleşme), bağımsız başlar / yuvalar, vidaya delik, STEP, isteğe bağlı pencere PNG'leri (`... <mini_cad üstü> <çıktı klasörü>`) |
+| tools/bpy_thread_check.py | GERÇEK Blender + OCC: modellenmiş dişli delikler (kör / geçen, 10 standart, eğriden özel profil, sol el 2 ağız, ağız pahı), uyumlu vida ve somun (yer, boy, delikle birlikte değişme, boşluk / genleşme), bağımsız başlar / yuvalar, vidaya delik, STEP, isteğe bağlı pencere PNG'leri (`... <blendcad üstü> <çıktı klasörü>`) |
 | t80 | Birleşim kaydırma (slide.py): doğru zincirde ileri, yay üzerinde ileri / geri (yarıçap korunur), uç uzatma / kısaltma, + birleşiminde dallar ve bağlı eğrinin izlemesi, T birleşimi, yol üzerindeki yakalama ve kesişim, yay uzunluğu, birleştir-uydur |
 | tools/bpy_junction_check.py | GERÇEK Blender + OCC: kutu köşesi (3 kenar) üst kenar boyunca 0.2 kaydırılır; spline'lar doğru yazılır, gövde kapalı katı kalır, hacim azalır |
 | tools/bpy_opacity_check.py | GERÇEK Blender: opaklık malzemesi, yeniden hesapta korunma, opakta eski bağlantı, çizerken saydam, kullanıcı malzemesi korunur |
@@ -1616,7 +1623,7 @@ Betiğin yaptıkları:
 | t81 | Bildirim merkezi soruları: düğmeler, basınca işlev + soru kalkar + sonuç iletisi, süresiz, kodla kaldırma, düğmesiz soru, süren hesap satırı ve Durdur, düğme satır kaydırma, çarpı |
 | tools/bpy_longcalc_check.py | GERÇEK Blender + OCC: süre sınırında kısmi gövde (görünen hacim), Bekliyor bilgileri, soru düğmeleri, Öneriler bulgusu, Devam et / Her zaman tamamı / Yavaş işlemi kapat; GERÇEK arka plan süreci: bekleme sınırında dönen senkron çağrı, ilerleme, Durdur + yeni süreç, geç gelen sonuç, "Sırada" → zamanlayıcı, durdurulan gövdenin değişene kadar beklemesi; isteğe bağlı bildirim PNG'si |
 | tools/pil_painter.py | PIL ressamı (ribbon_preview ve bpy_model_check ortak) |
-| tools/ribbon_preview.py | Şeridi PIL ile PNG'ye çizer (aynı çizim kodu): `python3 devkit/tools/ribbon_preview.py mini_cad <çıktı klasörü>` |
+| tools/ribbon_preview.py | Şeridi PIL ile PNG'ye çizer (aynı çizim kodu): `python3 devkit/tools/ribbon_preview.py blendcad <çıktı klasörü>` |
 | t70 | Profil Süpürme: gather → motor → boolean (sıra, parametreler, açı derece), imza (ayar / profil), profil yoksa Model kaynaklı, çekirdek hatası, Ayrıntılı Teşhis (`deep` yalnız istenen işlemde), `is_bevel`, `after_bevel` ipucu bayrağı, görünüm uyarısı kısa biçimi |
 | tools/report_model.py | Kayıt raporundan gövdeyi birebir kurar (tel kafes bezier noktaları + yüzey kenar referansları) — kullanıcı modelini OCC ile yeniden üretmek için |
 | tools/occ_diag_check.py | GERÇEK OCC ile teşhis kaynakları: ince plaka (GEO, sınır ölçü), eş düzlemli kenar (MODEL), normal kenar; `[rapor]` ile kullanıcı modeli (KERNEL + işlem sırası ipucu, "küçült" yok) |
@@ -1626,14 +1633,14 @@ Betiğin yaptıkları:
 **Test yazma kalıbı:**
 - t41–t43, `exec(open("t.py")...)` ile stub'ları yükler. Üstten ortografik görünüm
   simüle edilir; px = p × 50 + 500.
-- `draw = importlib.import_module("mini_cad.draw")` ile içe aktarılır.
+- `draw = importlib.import_module("blendcad.draw")` ile içe aktarılır.
 - Olaylar `SimpleNamespace` ile üretilir.
 
 **Paketleme** (sürümü manifestte artır):
 ```bash
-cd /home/claude/mini_cad && sed -i 's/^version = ".*"/version = "0.15.X"/' blender_manifest.toml
+cd /home/claude/blendcad && sed -i 's/^version = ".*"/version = "0.15.X"/' blender_manifest.toml
 find . -name __pycache__ -prune -exec rm -rf {} +
-cd /home/claude && rm -f mini_cad_v0.15.X.zip && (cd mini_cad && zip -qr ../mini_cad_v0.15.X.zip .)
+cd /home/claude && rm -f blendcad_v0.15.X.zip && (cd blendcad && zip -qr ../blendcad_v0.15.X.zip .)
 ```
 Zip'in kökünde doğrudan `blender_manifest.toml` olmalı (klasör sarmalayıcı yok). Kullanıcı
 Blender'da Preferences → Get Extensions → Install from Disk ile kurar.
@@ -1866,7 +1873,7 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   kabuk, delik, dişli delik, diş, vida, somun...) turuncu işaretli; eski N panelleri tercihe
   bağlı gizli. Yeni modüller `blendcad.py`, `ribbon.py`, `ribbon_data.py`, `ribbon_icons.py`;
   test t71; araç `ribbon_preview.py`.
-- **0.28.0:** BlendCAD şeridi Mini CAD işlevlerine bağlandı (çizim araçları, kısıtlar,
+- **0.28.0:** BlendCAD şeridi BlendCAD işlevlerine bağlandı (çizim araçları, kısıtlar,
   düzlemler, eskiz komutları, kenar seçimi, yüzey, boolean, fillet, süpürme, simetri, işlem
   sırası, ayarlar, STEP, tanı, kayıt; ayarlar açılır pencerelerde). Eksik mevcut yetenekler
   şeride eklendi (Seç, Geri al, Çizimi düzenle / kapat, Düzlem, Seçenekler, Eksene hizala,
@@ -1948,6 +1955,12 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   görünümde çekilen çizgi ekranda kestiği taslak eğrilerini o noktada böler, kaydedilmiş
   eğrilere düğüm ekler. Yeni modüller `handles.py`, `draw_orient.py`, `draw_knife.py`; test t84.
 
+- **0.40.0:** Ad: Mini CAD → BlendCAD her yerde. Depo `baranzafer/blendcad`, eklenti kimliği,
+  paket, operatörler (`blendcad.*`), sınıflar (`BLENDCAD_*`), sahne ayarları (`blendcad_*`),
+  zip adları. Kurulum: Blender'da eski "Mini CAD" (mini_cad) uzantısını kaldırıp
+  `blendcad_v0.40.0.zip`'i kur. Eski .blend'lerin sahne ayarları açılınca taşınır
+  (`compat.py`), indirilmiş OpenCASCADE eski klasöründen kullanılır. Test t85.
+
 - **0.39.0:** Göreli sürükleme: taslak noktası / tutamacı yanından tutulunca imlecin altına
   atlamaz, farenin hareketi kadar kayar (hassas düzenleme). Ayarlarda kapatılabilir
-  (`minicad_drag_relative`). Test t84 D.
+  (`blendcad_drag_relative`). Test t84 D.

@@ -4,13 +4,13 @@ id = "pivot_bounding_snap"
 version = "1.1.0"
 name = "Pivot Bounding Snap"
 tagline = "Bounding box uzerinde serbest veya yakalamali pivot belirleme"
-maintainer = "Mini CAD"
+maintainer = "BlendCAD"
 type = "add-on"
 
 blender_version_min = "4.2.0"
 
 license = ["SPDX:GPL-3.0-or-later"]
 
-copyright = ["2026 Mini CAD"]
+copyright = ["2026 BlendCAD"]
 
 tags = ["Object", "3D View"]

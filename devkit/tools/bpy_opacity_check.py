@@ -1,6 +1,6 @@
 """GERÇEK Blender: gövde saydamlığı (v0.34.0).
 
-Kullanım: python bpy_hole_check.py <mini_cad'in üst klasörü> [çıktı.png]
+Kullanım: python bpy_hole_check.py <blendcad'in üst klasörü> [çıktı.png]
 
 Kutu gövdede opaklık, yeniden hesaplamada korunma, çizerken saydam kipi.
 """
@@ -26,12 +26,12 @@ def _raise(e):
     raise e
 
 
-addon_utils.enable("mini_cad", default_set=True, handle_error=_raise)
-from mini_cad import core, holemath, ui  # noqa: E402
+addon_utils.enable("blendcad", default_set=True, handle_error=_raise)
+from blendcad import core, holemath, ui  # noqa: E402
 
 C = bpy.context
 sc = C.scene
-C.preferences.addons["mini_cad"].preferences.background = False
+C.preferences.addons["blendcad"].preferences.background = False
 L, W, H = 1.0, 0.6, 0.4
 P = [(0, 0, 0), (L, 0, 0), (L, W, 0), (0, W, 0), (0, 0, H), (L, 0, H), (L, W, H), (0, W, H)]
 EDGES = [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5),
@@ -49,12 +49,12 @@ for a, b in EDGES:
 wire = bpy.data.objects.new("Tel", cu)
 sc.collection.objects.link(wire)
 ui.apply_surface(C, "segs", [(wire, i, 0) for i in FACES[0]], new_body=True)
-body = sc.minicad_target
+body = sc.blendcad_target
 for fc in FACES[1:]:
     ui.apply_surface(C, "segs", [(wire, i, 0) for i in fc])
 core.rebuild(body)
 check("Kapalı katı" in body.cad.status, f"kutu: {body.cad.status}")
-from mini_cad import opacity  # noqa: E402
+from blendcad import opacity  # noqa: E402
 body.cad.opacity = 0.3
 sl = body.material_slots
 check(len(sl) == 1 and sl[0].link == "OBJECT" and sl[0].material is not None and
@@ -66,7 +66,7 @@ check(body.material_slots[0].link == "OBJECT" and abs(body.material_slots[0].mat
 body.cad.opacity = 1.0
 check(body.material_slots[0].link == "DATA" and body.material_slots[0].material is None,
       "opak: eski (veri) bağlantısına döndü")
-sc.minicad_draw_ghost = True
+sc.blendcad_draw_ghost = True
 opacity.apply_all(True)
 check(abs(body.material_slots[0].material.diffuse_color[3] - 0.35) < 1e-6, "çizerken saydam: 0.35")
 opacity.apply_all(False)

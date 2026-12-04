@@ -3,9 +3,9 @@
 exec(open("t.py").read().split("def seg(")[0])
 import math, importlib
 import numpy as np
-shm = importlib.import_module("mini_cad.shapemath")
-dm = importlib.import_module("mini_cad.drawmath")
-sm = importlib.import_module("mini_cad.sketchmath")
+shm = importlib.import_module("blendcad.shapemath")
+dm = importlib.import_module("blendcad.drawmath")
+sm = importlib.import_module("blendcad.sketchmath")
 
 def check(cond, msg):
     print(("  tamam  " if cond else "  HATA   ") + msg)

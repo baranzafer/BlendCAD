@@ -1,6 +1,6 @@
 """GERÇEK Blender + OCC: ekstrüzyon (v0.34.0) — hacimler analitik değerle karşılaştırılır.
 
-Kullanım: python bpy_extrude_check.py <mini_cad'in üst klasörü>
+Kullanım: python bpy_extrude_check.py <blendcad'in üst klasörü>
 
 Kutu 1 × 0.6 × 0.4 (hacim 0.24): üst yüz doğrusal +0.1 (0.30) · kes 0.1 (0.18) ·
 kalınlaştır +0.1 (düzlem yüzde doğrusalla aynı: 0.30) · iki yönlü · yönü çevir ·
@@ -30,12 +30,12 @@ def _raise(e):
     raise e
 
 
-addon_utils.enable("mini_cad", default_set=True, handle_error=_raise)
-from mini_cad import core, holemath, ui  # noqa: E402
+addon_utils.enable("blendcad", default_set=True, handle_error=_raise)
+from blendcad import core, holemath, ui  # noqa: E402
 
 C = bpy.context
 sc = C.scene
-C.preferences.addons["mini_cad"].preferences.background = False
+C.preferences.addons["blendcad"].preferences.background = False
 L, W, H = 1.0, 0.6, 0.4
 P = [(0, 0, 0), (L, 0, 0), (L, W, 0), (0, W, 0), (0, 0, H), (L, 0, H), (L, W, H), (0, W, H)]
 EDGES = [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5),
@@ -53,7 +53,7 @@ for a, b in EDGES:
 wire = bpy.data.objects.new("Tel", cu)
 sc.collection.objects.link(wire)
 ui.apply_surface(C, "segs", [(wire, i, 0) for i in FACES[0]], new_body=True)
-body = sc.minicad_target
+body = sc.blendcad_target
 for fc in FACES[1:]:
     ui.apply_surface(C, "segs", [(wire, i, 0) for i in fc])
 core.rebuild(body)
@@ -61,7 +61,7 @@ check("Kapalı katı" in body.cad.status, f"kutu: {body.cad.status}")
 eng = next(m for n, m in sys.modules.items()
            if isinstance(getattr(m, "_final", None), dict) and hasattr(m, "_bool_new"))
 geo = next(m for n, m in sys.modules.items() if n.endswith(".geometry") and hasattr(m, "apply_extrude"))
-from mini_cad import extrude, health  # noqa: E402
+from blendcad import extrude, health  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
 
@@ -146,7 +146,7 @@ def open_body(name, pts_fn):
         for bp in (a, b):
             bp.handle_left_type = bp.handle_right_type = "FREE"
     ui.apply_surface(C, "segs", [(ob, i, 0) for i in range(len(cu.splines))], new_body=True)
-    return sc.minicad_target
+    return sc.blendcad_target
 
 
 def lin(a, b):
@@ -223,9 +223,9 @@ if PNG:                                   # Ekstrüzyon / Saydamlık pencereleri
     import os
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from pil_painter import PILPainter
-    from mini_cad import blendcad, ribbon, ribbon_formspecs as fs_  # noqa: E402
+    from blendcad import blendcad, ribbon, ribbon_formspecs as fs_  # noqa: E402
     body = cyl
-    sc.minicad_target = cyl
+    sc.blendcad_target = cyl
     cyl.cad.opacity = 0.35
 
     class _Ask:

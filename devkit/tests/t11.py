@@ -1,7 +1,7 @@
 exec(open("t4.py").read().split("# overlapping")[0])
 import types
 NS=types.SimpleNamespace
-op=pick.MINICAD_OT_pick_edges.__new__(pick.MINICAD_OT_pick_edges)
+op=pick.BLENDCAD_OT_pick_edges.__new__(pick.BLENDCAD_OT_pick_edges)
 win=NS(type="WINDOW",x=0,y=0,width=1000,height=800)
 ui=NS(type="UI",x=750,y=0,width=250,height=800)   # yan panel pencerenin üstüne biniyor
 op.area=NS(regions=[win,ui],tag_redraw=lambda:None); op.region=win; op.rv3d=None
@@ -18,10 +18,10 @@ print("kenar üstünde tık   :", op.modal(ctx,ev("LEFTMOUSE",50,400)), op.selec
 print("boşluğa tık         :", op.modal(ctx,ev("LEFTMOUSE",400,400)), "dirty=",op.dirty)
 print("G tuşu (taşı)       :", op.modal(ctx,ev("G",400,400)))
 called={}
-import mini_cad
-uimod=types.ModuleType("mini_cad.ui")
+import blendcad
+uimod=types.ModuleType("blendcad.ui")
 def apply_surface(c,k,refs,new_body=False): called["new"]=new_body; return True,"ok"
-uimod.apply_surface=apply_surface; sys.modules["mini_cad.ui"]=uimod
+uimod.apply_surface=apply_surface; sys.modules["blendcad.ui"]=uimod
 op.dirty=False; op.selected=[("Tel",0,0)]
 print("Ctrl+Enter          :", op.modal(ctx,ev("RET",400,400,ctrl=True)), "yeni gövde=",called.get("new"))
 op.selected=[("Tel",0,0)]

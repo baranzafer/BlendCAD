@@ -29,7 +29,7 @@ from mathutils.geometry import intersect_line_line
 
 OP_ID = "object.pivot_bounding_snap"
 
-# ------------------------------------------------------------------ renkler (Mini CAD ile aynı dil)
+# ------------------------------------------------------------------ renkler (BlendCAD ile aynı dil)
 COL_BOX = (1.0, 0.62, 0.1, 0.95)        # kutu çizgileri (turuncu)
 COL_OWN = (0.25, 0.85, 1.0, 0.45)       # alt objelerin kendi kutuları (mavi)
 COL_SNAP = (1.0, 0.85, 0.15, 1.0)       # yakalama işareti / vurgu (sarı)
@@ -375,7 +375,7 @@ def _circle(x, y, r, n=20):
 
 
 def _marker(kind, x, y, s, color, width, region):
-    """Mini CAD dili: kare köşe, üçgen kenar ortası, elmas yüz merkezi, daire merkez."""
+    """BlendCAD dili: kare köşe, üçgen kenar ortası, elmas yüz merkezi, daire merkez."""
     if kind == 'CORNER':
         _loop([(x - s, y - s), (x + s, y - s), (x + s, y + s), (x - s, y + s)], color, width, region)
     elif kind in ('EDGE_MID',):

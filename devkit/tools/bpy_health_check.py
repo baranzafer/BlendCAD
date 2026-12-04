@@ -1,6 +1,6 @@
 """GERÇEK Blender + OCC: model denetimi bulguları ve düzeltmeleri (v0.32.0).
 
-Kullanım: python bpy_health_check.py <mini_cad'in üst klasörü>
+Kullanım: python bpy_health_check.py <blendcad'in üst klasörü>
 
 Kutu (1 × 0.6 × 0.4) üzerinde senaryolar:
   F1 fillet çok büyük (0.45 > yükseklik): başarısız → "en büyük ölçüyü bul" → "ölçüyü X yap" → olur
@@ -34,12 +34,12 @@ def _raise(e):
     raise e
 
 
-addon_utils.enable("mini_cad", default_set=True, handle_error=_raise)
-from mini_cad import core, health, ui  # noqa: E402
+addon_utils.enable("blendcad", default_set=True, handle_error=_raise)
+from blendcad import core, health, ui  # noqa: E402
 
 C = bpy.context
 sc = C.scene
-C.preferences.addons["mini_cad"].preferences.background = False
+C.preferences.addons["blendcad"].preferences.background = False
 
 L, W, H = 1.0, 0.6, 0.4
 P = [(0, 0, 0), (L, 0, 0), (L, W, 0), (0, W, 0), (0, 0, H), (L, 0, H), (L, W, H), (0, W, H)]
@@ -65,7 +65,7 @@ def curve(name, lines):
 
 wire = curve("Tel", [(P[a], P[b]) for a, b in EDGES])
 ui.apply_surface(C, "segs", [(wire, i, 0) for i in FACES[0]], new_body=True)
-body = sc.minicad_target
+body = sc.blendcad_target
 for fc in FACES[1:]:
     ui.apply_surface(C, "segs", [(wire, i, 0) for i in fc])
 core.rebuild(body)
@@ -120,10 +120,10 @@ print("B1) aracın yüzü gövde yüzüyle aynı düzlemde")
 bpy.ops.mesh.primitive_cube_add(size=0.2, location=(0.5, 0.3, H - 0.1))
 cube = C.active_object
 C.view_layer.objects.active = body
-sc.minicad_target = body
-sc.minicad_bool_tool = cube
-sc.minicad_bool_type = "CUT"
-bpy.ops.minicad.add_boolean()
+sc.blendcad_target = body
+sc.blendcad_bool_tool = cube
+sc.blendcad_bool_type = "CUT"
+bpy.ops.blendcad.add_boolean()
 health.run(KEY, notify=False)
 fs = find(":coplanar") or find("bool:") and [x for x in find("bool:") if "fail" in x["id"]]
 check(fs, f"çakışık yüz bulgusu: {fs and fs[0]['msg'][:120]}")
@@ -138,8 +138,8 @@ print("B2) etkisiz boolean")
 bpy.ops.mesh.primitive_cube_add(size=0.2, location=(5, 5, 5))
 far = C.active_object
 C.view_layer.objects.active = body
-sc.minicad_bool_tool = far
-bpy.ops.minicad.add_boolean()
+sc.blendcad_bool_tool = far
+bpy.ops.blendcad.add_boolean()
 health.run(KEY, notify=False)
 fs = find(":noop") + [x for x in find("bool:") if "fail" in x["id"]]
 check(fs, f"etkisiz / başarısız boolean bildirildi: {fs and fs[0]['msg'][:100]}")
@@ -188,7 +188,7 @@ if PNG:                                   # Öneriler penceresi (gerçek bulgula
     import os
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from pil_painter import PILPainter
-    from mini_cad import blendcad, ribbon, ribbon_formspecs as fs_
+    from blendcad import blendcad, ribbon, ribbon_formspecs as fs_
     ui.add_feature(C, [(wire, 7, 0)])
     body.cad.features[-1].size = 0.19
     core.rebuild(body)

@@ -9,7 +9,7 @@ def check(cond, msg):
 def reset():
     cu.splines.clear(); curve.cad.constraints.clear(); cmod._last_pos.clear()
     op.sketch.clear(); op._hist_reset()
-    ctx.scene.minicad_auto_constraints = True
+    ctx.scene.blendcad_auto_constraints = True
     op._set_tool(ctx, "LINE"); op.dirty = True
 
 print("A) Teğet yay, TASLAKTAKİ (henüz Bitir'lenmemiş) doğrunun ucundan:")
@@ -133,8 +133,8 @@ check(np.allclose(op._grid_origin(), 0), "normalde ızgara kökeni dünya köken
 
 print("J) Yükseklik bir noktadan alınınca: nokta yüksekliği + ızgara kökeni; çizim fonksiyonları")
 calls = []
-dr = importlib.import_module("mini_cad.draw_render"); dpl = importlib.import_module("mini_cad.draw_plane")
-de = importlib.import_module("mini_cad.draw_edit")
+dr = importlib.import_module("blendcad.draw_render"); dpl = importlib.import_module("blendcad.draw_plane")
+de = importlib.import_module("blendcad.draw_edit")
 for mod in (dr, dpl, de):
     for nm in ("_text", "_rect", "_dashed", "_poly", "_marker"):
         if hasattr(mod, nm):

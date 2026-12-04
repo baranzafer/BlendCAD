@@ -12,7 +12,7 @@ def check(cond, msg):
 def reset(tool):
     op.sketch.clear(); op.segs = []; op.start = None; op.stage = []; op._hist_reset()
     op.typed, op.field = ["", ""], 0
-    ctx.scene.minicad_auto_constraints = False
+    ctx.scene.blendcad_auto_constraints = False
     op._set_plane("XY"); op._set_tool(ctx, tool); op.dirty = True
 
 def typ2(t):

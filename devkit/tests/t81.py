@@ -3,8 +3,8 @@ import sys, types, importlib
 for name in ("gpu", "blf", "gpu_extras", "gpu_extras.batch"):
     sys.modules[name] = types.ModuleType(name)
 sys.modules["gpu_extras.batch"].batch_for_shader = None
-pkg = types.ModuleType("mini_cad"); pkg.__path__ = ["/home/claude/mini_cad"]; sys.modules["mini_cad"] = pkg
-notify = importlib.import_module("mini_cad.notify")
+pkg = types.ModuleType("blendcad"); pkg.__path__ = ["/home/claude/blendcad"]; sys.modules["blendcad"] = pkg
+notify = importlib.import_module("blendcad.notify")
 fails = 0
 def check(ok, msg):
     global fails

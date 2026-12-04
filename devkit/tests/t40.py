@@ -1,7 +1,7 @@
 import sys, types, numpy as np, math
 sys.path.insert(0, "/home/claude")
-pkg = types.ModuleType("mini_cad"); pkg.__path__ = ["/home/claude/mini_cad"]; sys.modules["mini_cad"] = pkg
-from mini_cad import solver as S
+pkg = types.ModuleType("blendcad"); pkg.__path__ = ["/home/claude/blendcad"]; sys.modules["blendcad"] = pkg
+from blendcad import solver as S
 # kare: 0-1-2-3, kullanıcı 2'yi çekti
 x0 = np.array([(0,0,0),(1,0,0),(1.3,1.2,0),(0,1,0)], float)
 cons = [("AXIS",(0,1),{"axis":0}),("AXIS",(1,2),{"axis":1}),("AXIS",(2,3),{"axis":0}),("AXIS",(3,0),{"axis":1})]

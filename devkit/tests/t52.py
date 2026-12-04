@@ -2,7 +2,7 @@
 # kanallar, yay kanal, elips, teğet daire (O döngüsü), nokta, geometri yansıt
 exec(open("t42.py").read().split("def tang():")[0])
 ctx.region = region
-sm = importlib.import_module("mini_cad.sketchmath")
+sm = importlib.import_module("blendcad.sketchmath")
 
 def check(cond, msg):
     print(("  tamam  " if cond else "  HATA   ") + msg)
@@ -12,7 +12,7 @@ def check(cond, msg):
 def reset():
     cu.splines.clear(); curve.cad.constraints.clear(); cmod._last_pos.clear()
     op.sketch.clear(); op.sk_points.clear(); op._hist_reset(); op.temp = op.temp_pick = None
-    ctx.scene.minicad_auto_constraints = True
+    ctx.scene.blendcad_auto_constraints = True
     op._set_plane("XY"); op._set_tool(ctx, "LINE"); op.dirty = True
 
 def corners(st):
@@ -133,7 +133,7 @@ check(all(c.ok for c in curve.cad.constraints), "kısıtlar tutarlı")
 
 print("J) Çizim (stub)")
 calls = []
-ds = importlib.import_module("mini_cad.draw_shapes")
+ds = importlib.import_module("blendcad.draw_shapes")
 for nm in ("_text", "_poly", "_marker"):
     setattr(ds, nm, (lambda nm: lambda *a, **k: calls.append(nm) or (10, 10))(nm))
 op._draw_rows = lambda *a: calls.append("rows")

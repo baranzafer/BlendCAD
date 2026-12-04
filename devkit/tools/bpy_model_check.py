@@ -1,7 +1,7 @@
 """GERÇEK Blender (bpy modülü) + GERÇEK OCC ile BlendCAD araç pencerelerini basit bir modelde dener.
 
 Kullanım (Blender 5.x bpy + cadquery-ocp-novtk 7.9 kurulu bir Python ile):
-    python bpy_model_check.py <mini_cad klasörünün üst klasörü> <png çıktı klasörü>
+    python bpy_model_check.py <blendcad klasörünün üst klasörü> <png çıktı klasörü>
 
 Model: 12 tel kafes kenarından 6 yüzlü kapalı kutu (1 × 0.6 × 0.4 m). Her araç penceresi
 (Gövde, Yüzeyler, Fillet, Boolean, Simetri, İşlem sırası, Ayarlar, Kısıtlar, Çekirdek,
@@ -36,13 +36,13 @@ def _raise(e):
     raise e
 
 
-addon_utils.enable("mini_cad", default_set=True, handle_error=_raise)
-from mini_cad import (blendcad, core, kernel, ribbon, ribbon_actions as ra,  # noqa: E402
+addon_utils.enable("blendcad", default_set=True, handle_error=_raise)
+from blendcad import (blendcad, core, kernel, ribbon, ribbon_actions as ra,  # noqa: E402
                       ribbon_formspecs as fs, ui)
 
 C = bpy.context
 sc = C.scene
-C.preferences.addons["mini_cad"].preferences.background = False     # Blender içinde hesap
+C.preferences.addons["blendcad"].preferences.background = False     # Blender içinde hesap
 check(kernel.kernel_available(), "OCC çekirdeği hazır")
 
 # ---------------------------------------------------------------- model: kutu tel kafesi
@@ -64,7 +64,7 @@ FACES = [(0, 1, 2, 3), (4, 5, 6, 7), (0, 9, 4, 8), (2, 11, 6, 10), (1, 10, 5, 9)
          (3, 8, 7, 11)]
 ok, msg = ui.apply_surface(C, "segs", [(wire, i, 0) for i in FACES[0]], new_body=True)
 check(ok, f"ilk yüzey + yeni gövde: {msg}")
-body = sc.minicad_target
+body = sc.blendcad_target
 for fc in FACES[1:]:
     ok, msg = ui.apply_surface(C, "segs", [(wire, i, 0) for i in fc])
     check(ok, f"yüzey: {msg}")
@@ -191,9 +191,9 @@ bpy.ops.mesh.primitive_cylinder_add(radius=0.12, depth=1.0, location=(0.5, 0.3, 
 cyl = C.active_object
 C.view_layer.objects.active = body
 s = Shot("SOLID", "BOOL", "BOOL_DIFF")
-check(s.pick_drop(s.el("prop", name="minicad_bool_tool"), cyl.name),
+check(s.pick_drop(s.el("prop", name="blendcad_bool_tool"), cyl.name),
       "Boolean: ikincil obje listeden seçildi")
-check(sc.minicad_bool_tool == cyl, "Boolean: ikincil = silindir")
+check(sc.blendcad_bool_tool == cyl, "Boolean: ikincil = silindir")
 s.click(s.el("button", text="Boolean ekle"))
 bools = [x for x in body.cad.features if x.op == "BOOLEAN"]
 check(len(bools) == 1 and bools[0].ok, f"Boolean: delik açıldı ({bools[0].info if bools else '-'})")
@@ -249,8 +249,8 @@ s.click(s.el("prop", name="ghost_bevel"))
 check(body.cad.ghost_bevel != g, "Ayarlar: hayalet aç / kapa")
 s = Shot("CONSTRAIN", "CONS_LIST", "CONS_LIST")
 s.save("f08_kisitlar.png")
-s.click(s.el("prop", name="minicad_show_constraints"))
-check(sc.minicad_show_constraints is False, "Kısıtlar: Göster kapandı")
+s.click(s.el("prop", name="blendcad_show_constraints"))
+check(sc.blendcad_show_constraints is False, "Kısıtlar: Göster kapandı")
 s = Shot("TOOLS", "KERNEL", "KERNEL")
 s.save("f09_cekirdek.png")
 s = Shot("SURFACE", "WIRE_MESH", "WIRE_MESH")
@@ -268,7 +268,7 @@ sp.use_cyclic_u = True
 pob = bpy.data.objects.new("Profil", prof)
 sc.collection.objects.link(pob)
 s = Shot("SOLID", "SWEEP", "SWEEP")
-check(s.pick_drop(s.el("prop", name="minicad_sweep_profile"), "Profil"),
+check(s.pick_drop(s.el("prop", name="blendcad_sweep_profile"), "Profil"),
       "Süpürme: profil listeden seçildi")
 ok, msg = ui.add_sweep(C, [(wire, 5, 0)])              # Kenar seçiminde P'nin yaptığı
 check(ok, f"Süpürme eklendi: {msg}")
@@ -276,11 +276,11 @@ s.save("f12_supurme.png")
 
 # ---------------------------------------------------------------- STEP
 path = os.path.join(OUT, "kutu.step")
-r = bpy.ops.minicad.export_step(filepath=path)
+r = bpy.ops.blendcad.export_step(filepath=path)
 check(r == {"FINISHED"} and os.path.getsize(path) > 1000, f"STEP yazıldı ({os.path.getsize(path)} B)")
 
 # ---------------------------------------------------------------- sağ tık menüleri (v0.30.0)
-from mini_cad import ribbon_ctx as rc  # noqa: E402
+from blendcad import ribbon_ctx as rc  # noqa: E402
 
 
 def run(menu, text):

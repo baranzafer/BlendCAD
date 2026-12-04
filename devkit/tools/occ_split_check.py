@@ -7,7 +7,7 @@ eğriye çevrilir (eklentideki akışın aynısı, mesh yerine OCC yüzeyi)."""
 import math, os, sys, importlib.util
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "/home/claude/mini_cad")
+SRC = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "/home/claude/blendcad")
 sys.argv = [sys.argv[0], SRC]
 ring = os.path.join(HERE, "occ_blend_ring_check.py")
 ns = {"__name__": "ring", "__file__": ring}

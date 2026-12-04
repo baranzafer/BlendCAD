@@ -1,6 +1,6 @@
 # v0.25.4: hesaplanamayan yüzey / işlem uyarısı (3D görünümde, önce yalnız panelde)
 exec(open("t42.py").read().split("def tang():")[0])
-bo = importlib.import_module("mini_cad.bool_overlay")
+bo = importlib.import_module("blendcad.bool_overlay")
 
 def check(cond, msg):
     print(("  tamam  " if cond else "  HATA   ") + msg)

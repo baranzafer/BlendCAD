@@ -1,9 +1,9 @@
 # v0.38.0: tutamaç türleri (Serbest / Hizalı / Otomatik / Vektör, Serbest ⇄ Hizalı),
 # pivot yönelimleri (Global / Yerel / Normal / Görünüm / 3B imleç / Çizim düzlemi) ve Kes aracı
 exec(open("t83.py").read().split('print("A)')[0])
-from mini_cad import handles as hd
-from mini_cad import drawmath as dmx
-from mini_cad import sketchmath as sm
+from blendcad import handles as hd
+from blendcad import drawmath as dmx
+from blendcad import sketchmath as sm
 import math
 
 def co(si, i):
@@ -27,8 +27,8 @@ def drag_px(a, b, shift=False):
     press_px("MOUSEMOVE", *b, val="NOTHING", shift=shift)
     press_px("LEFTMOUSE", *b, val="RELEASE", shift=shift)
 
-ctx.scene.minicad_snap_points = ctx.scene.minicad_snap_edges = True
-ctx.scene.minicad_snap_guides = False; ctx.scene.minicad_grid_snap = False
+ctx.scene.blendcad_snap_points = ctx.scene.blendcad_snap_edges = True
+ctx.scene.blendcad_snap_guides = False; ctx.scene.blendcad_grid_snap = False
 op.grid_on = False
 
 print("A) Tutamaç türleri")
@@ -121,9 +121,9 @@ line((0, 0), (2, 2), (4, 4))
 op._set_tool(ctx, "SELECT")
 check(op._orient() == "GLOBAL", "varsayılan Global")
 key("COMMA")
-check(ctx.scene.minicad_orient == "LOCAL", f"virgül: sıradaki ({ctx.scene.minicad_orient})")
+check(ctx.scene.blendcad_orient == "LOCAL", f"virgül: sıradaki ({ctx.scene.blendcad_orient})")
 key("COMMA", shift=True)
-check(ctx.scene.minicad_orient == "GLOBAL", "Shift+virgül: önceki")
+check(ctx.scene.blendcad_orient == "GLOBAL", "Shift+virgül: önceki")
 op.sk_sel = ("pt", 0, 1, 0)
 op._orient_set(ctx, "NORMAL")
 R = op._orient_basis(None, op.sk_sel)
@@ -167,9 +167,9 @@ r_ = op._orient_label_rect()
 check(r_ is not None, "pivotun altında yönelim yazısı")
 press_px("LEFTMOUSE", (r_[0] + r_[2]) / 2, (r_[1] + r_[3]) / 2)
 press_px("LEFTMOUSE", (r_[0] + r_[2]) / 2, (r_[1] + r_[3]) / 2, val="RELEASE")
-check(ctx.scene.minicad_orient == "LOCAL" and op.sbox is None, "yazıya tık: sıradaki yönelim")
+check(ctx.scene.blendcad_orient == "LOCAL" and op.sbox is None, "yazıya tık: sıradaki yönelim")
 op._selmenu_run(ctx, "OR_PLANE")
-check(ctx.scene.minicad_orient == "PLANE", "menüden yönelim")
+check(ctx.scene.blendcad_orient == "PLANE", "menüden yönelim")
 op._orient_set(ctx, "GLOBAL")
 
 print("C) Kes aracı")
@@ -237,7 +237,7 @@ r = op._knife_apply(ctx, px((6, 1)), px((6, -1)))
 check(r == (0, 0), "kesişim yoksa değişiklik yok")
 print("D) v0.39.0: göreli sürükleme (nokta / tutamaç imlecin altına atlamaz)")
 reset()
-ctx.scene.minicad_snap_points = ctx.scene.minicad_snap_edges = False
+ctx.scene.blendcad_snap_points = ctx.scene.blendcad_snap_edges = False
 line((0, 0), (2, 0), (2, 2))
 op._set_tool(ctx, "SELECT"); op.msel = []
 p0 = px((2, 0))
@@ -266,11 +266,11 @@ press_px("MOUSEMOVE", a[0] + 10, a[1] + 30, val="NOTHING")
 press_px("LEFTMOUSE", a[0] + 10, a[1] + 30, val="RELEASE")
 check(np.allclose(node(0, 1), (2.3, 0, 0)), f"X kilidinde 10 px = 0.2: {np.round(node(0, 1), 3)}")
 # kapalıyken eski davranış: imlecin altına gelir
-ctx.scene.minicad_drag_relative = False
+ctx.scene.blendcad_drag_relative = False
 p1 = px(node(0, 1)); a = (p1[0] + 6, p1[1] + 5)
 press_px("MOUSEMOVE", *a, val="NOTHING"); press_px("LEFTMOUSE", *a)
 press_px("MOUSEMOVE", a[0] + 5, a[1], val="NOTHING")
 press_px("LEFTMOUSE", a[0] + 5, a[1], val="RELEASE")
 check(np.allclose(node(0, 1), (2.3 + 0.22, 0.1, 0)), f"ayar kapalı: imlecin altına ({np.round(node(0, 1), 3)})")
-ctx.scene.minicad_drag_relative = True
+ctx.scene.blendcad_drag_relative = True
 print("SONUÇ: t84 tamam")

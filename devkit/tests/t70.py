@@ -5,7 +5,7 @@
 exec(open("t46.py").read().split('print("A) Gövde ayarı Teğet')[0])
 import math
 # sahte süpürme modülü (gerçeği OCC ister; geometri devkit/tools/occ_sweep_check.py'de ölçülür)
-sw = types.ModuleType("mini_cad.sweep")
+sw = types.ModuleType("blendcad.sweep")
 SW_CALLS = []
 def make_tool(shape, pieces, prof, params, tol):
     SW_CALLS.append({"pieces": pieces, "prof": prof, "params": dict(params)})
@@ -13,7 +13,7 @@ def make_tool(shape, pieces, prof, params, tol):
         raise core.CadError("Çekirdek sınırı (OCC): profil yol boyunca süpürülemedi")
     return [("tool", len(pieces))], f"yol {len(pieces)} · profil kenarı izliyor"
 sw.make_tool = make_tool
-sys.modules["mini_cad.sweep"] = sw
+sys.modules["blendcad.sweep"] = sw
 BOOLS = []
 def apply_boolean(shape, tools, op, es, em, tol, smooth=True, preview=False, **kw):
     BOOLS.append({"op": op, "tools": tools, "kw": kw})
@@ -114,7 +114,7 @@ print("H) Görünüm uyarısı kısa biçim: kaynak başta")
 for _n in ("gpu", "gpu_extras", "gpu_extras.batch"):      # çizim modülü yalnız metin için
     sys.modules.setdefault(_n, types.ModuleType(_n))
 sys.modules["gpu_extras.batch"].batch_for_shader = None
-bo = importlib.import_module("mini_cad.bool_overlay")
+bo = importlib.import_module("blendcad.bool_overlay")
 t = bo.short_error("kesim uygulandı ama 14 yeni kenar yuvarlanamadı (0.2) · Çekirdek sınırı "
                    "(OCC): fillet 0.02 gibi küçük bir ölçüyle bile kurulamıyor · ayrıca: x")
 check(t.startswith("[Çekirdek sınırı (OCC)] kesim uygulandı") and "ayrıca" not in t, t)

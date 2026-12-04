@@ -27,7 +27,7 @@ class _Ops:
 HOOKS = {}
 bpy = types.ModuleType("bpy")
 bpy.types = NS(Panel=object, Operator=object)
-bpy.ops = NS(minicad=_Ops("minicad"), wm=_Ops("wm"))
+bpy.ops = NS(blendcad=_Ops("blendcad"), wm=_Ops("wm"))
 bpy.utils = NS(register_class=lambda c: None, unregister_class=lambda c: None)
 class Region(NS): pass
 win_r = Region(type="WINDOW", x=0, y=0, width=1600, height=900)
@@ -39,9 +39,9 @@ class Area(NS):
     def as_pointer(s): return 4242
 area = Area(type="VIEW_3D", regions=[win_r, hdr, thdr, tools, ui_r])
 window = NS(screen=NS(areas=[area]))
-scene = NS(minicad_show_constraints=True, minicad_auto_constraints=True, minicad_grid_snap=True,
-           minicad_look_at=True, minicad_pick_plane=True, minicad_draw_target="ACTIVE",
-           minicad_bool_type="CUT")
+scene = NS(blendcad_show_constraints=True, blendcad_auto_constraints=True, blendcad_grid_snap=True,
+           blendcad_look_at=True, blendcad_pick_plane=True, blendcad_draw_target="ACTIVE",
+           blendcad_bool_type="CUT")
 @contextlib.contextmanager
 def _tov(**kw):
     yield
@@ -50,8 +50,8 @@ ctx = NS(scene=scene, area=area, window=window, mode="OBJECT",
 bpy.context = ctx
 sys.modules["bpy"] = bpy
 
-pkg = types.ModuleType("mini_cad"); pkg.__path__ = ["/home/claude/mini_cad"]; sys.modules["mini_cad"] = pkg
-rs = importlib.import_module("mini_cad.ribbon_state")
+pkg = types.ModuleType("blendcad"); pkg.__path__ = ["/home/claude/blendcad"]; sys.modules["blendcad"] = pkg
+rs = importlib.import_module("blendcad.ribbon_state")
 
 # ---- başlık örtüşmesi
 l, r, t = rs.insets(area, True)
@@ -62,8 +62,8 @@ hdr3 = Region(type="HEADER", x=0, y=0, width=1600, height=26)     # altta başl�
 check(rs.insets(Area(type="VIEW_3D", regions=[win_r, hdr3]), True)[2] == 0, "alttaki başlık sayılmaz")
 check(rs.insets(area, False)[0] == 0, "örtüşme kapalı: araç çubuğu boşluğu yok")
 
-ribbon = importlib.import_module("mini_cad.ribbon")
-data = importlib.import_module("mini_cad.ribbon_data")
+ribbon = importlib.import_module("blendcad.ribbon")
+data = importlib.import_module("blendcad.ribbon_data")
 class P:
     def measure(s, t, size, bold=False): return (0.6 * size * len(t), size)
     def __getattr__(s, n): return lambda *a, **k: None
@@ -94,25 +94,25 @@ class FakeOp:
     def _undo_last(s, c): s.log.append("undo")
     def _refresh(s, c): pass
     def _hist_sync(s): pass
-fdraw = types.ModuleType("mini_cad.draw"); fdraw._STATE = {"active": None}; fdraw.dm = FakeDM
-sys.modules["mini_cad.draw"] = fdraw
+fdraw = types.ModuleType("blendcad.draw"); fdraw._STATE = {"active": None}; fdraw.dm = FakeDM
+sys.modules["blendcad.draw"] = fdraw
 def _start_draw(*a, **k):
     fdraw._STATE["active"] = None if fdraw._STATE["active"] else FakeOp()
-HOOKS["minicad.draw"] = _start_draw
-fpick = types.ModuleType("mini_cad.pick"); fpick.run = False; fpick.is_running = lambda: fpick.run
-sys.modules["mini_cad.pick"] = fpick
-HOOKS["minicad.pick_edges"] = lambda *a, **k: setattr(fpick, "run", not fpick.run)
-fsplit = types.ModuleType("mini_cad.split"); fsplit.is_running = lambda: False
-sys.modules["mini_cad.split"] = fsplit
+HOOKS["blendcad.draw"] = _start_draw
+fpick = types.ModuleType("blendcad.pick"); fpick.run = False; fpick.is_running = lambda: fpick.run
+sys.modules["blendcad.pick"] = fpick
+HOOKS["blendcad.pick_edges"] = lambda *a, **k: setattr(fpick, "run", not fpick.run)
+fsplit = types.ModuleType("blendcad.split"); fsplit.is_running = lambda: False
+sys.modules["blendcad.split"] = fsplit
 body = NS(cad=NS(use_mirror=True, surface_blend="SHARP"))
-fui = types.ModuleType("mini_cad.ui"); fui.get_target = lambda c: body; fui.draw_kernel_box = lambda l: None
-sys.modules["mini_cad.ui"] = fui
-fk = types.ModuleType("mini_cad.kernel"); fk.kernel_available = lambda: True
-sys.modules["mini_cad.kernel"] = fk
+fui = types.ModuleType("blendcad.ui"); fui.get_target = lambda c: body; fui.draw_kernel_box = lambda l: None
+sys.modules["blendcad.ui"] = fui
+fk = types.ModuleType("blendcad.kernel"); fk.kernel_available = lambda: True
+sys.modules["blendcad.kernel"] = fk
 rs.STATE["area"] = 4242
 
-ra = importlib.import_module("mini_cad.ribbon_actions")
-fs = importlib.import_module("mini_cad.ribbon_formspecs")
+ra = importlib.import_module("blendcad.ribbon_actions")
+fs = importlib.import_module("blendcad.ribbon_formspecs")
 opened = []
 ra.HOOKS["open_form"] = lambda fid, title, icon, spec, width: opened.append((fid, title, spec))
 msgs = []
@@ -144,8 +144,8 @@ check(op is not None and op.tool == "RECT3" and "düzlem" in (msg or ""), "Dikd�
 check(ra.active() == "RECT3", "etkin araç şeride yansır")
 D("MIRROR2D"); check(op.tool == "MIRROR" and ra.active() == "MIRROR2D", "Ayna: MIRROR aracı ↔ MIRROR2D")
 D("DISTANCE"); check(op.tool == "C_DISTANCE" and ra.active() == "DISTANCE", "kısıt aracı C_ önekli")
-n_draw = sum(1 for c in calls if c[0] == "minicad.draw")
-D("LINE"); check(sum(1 for c in calls if c[0] == "minicad.draw") == n_draw, "çizim açıkken yeniden açılmaz")
+n_draw = sum(1 for c in calls if c[0] == "blendcad.draw")
+D("LINE"); check(sum(1 for c in calls if c[0] == "blendcad.draw") == n_draw, "çizim açıkken yeniden açılmaz")
 
 # düzlem
 op.phase = "PLANE"; D("PL_XZ"); check(op.log[-1] == ("offset", "XZ"), "XZ: düzlem seçimindeyken yüksekliğe geçer")
@@ -156,33 +156,33 @@ check(ra.state(data.find("PLANE")) is True, "düzlem seçilirken Düzlem düğme
 # eskiz
 D("SK_FINISH"); check("finish" in op.log, "Bitir")
 D("SK_UNDO"); check("undo" in op.log, "Geri al")
-D("SK_CLOSE"); check(fdraw._STATE["active"] is None, "Çizimi kapat: minicad.draw yeniden çağrılır (kaydet + kapat)")
+D("SK_CLOSE"); check(fdraw._STATE["active"] is None, "Çizimi kapat: blendcad.draw yeniden çağrılır (kaydet + kapat)")
 check(D("SK_FINISH") and True, "çizim kapalıyken Bitir: ileti")
-D("EDIT_ALL"); check(calls[-1][0] == "minicad.edit_sketch", "Çizimi düzenle (tamamı)")
+D("EDIT_ALL"); check(calls[-1][0] == "blendcad.edit_sketch", "Çizimi düzenle (tamamı)")
 
 # aç / kapa
-D("CONS_SHOW", "TOGGLE"); check(scene.minicad_show_constraints is False, "Kısıtları göster kapandı")
+D("CONS_SHOW", "TOGGLE"); check(scene.blendcad_show_constraints is False, "Kısıtları göster kapandı")
 check(ra.state(data.find("CONS_SHOW")) is False, "durum sahneden okunur")
-D("OPT_NEW", "TOGGLE"); check(scene.minicad_draw_target == "NEW", "Yeni eğri: hedef NEW")
-D("OPT_NEW", "TOGGLE"); check(scene.minicad_draw_target == "ACTIVE", "tekrar: ACTIVE")
+D("OPT_NEW", "TOGGLE"); check(scene.blendcad_draw_target == "NEW", "Yeni eğri: hedef NEW")
+D("OPT_NEW", "TOGGLE"); check(scene.blendcad_draw_target == "ACTIVE", "tekrar: ACTIVE")
 check(D("OPT_SNAP", "TOGGLE") is not None, "çizim kapalıyken yakalama: ileti")
 
 # operatörler ve açılır pencereler
 D("EDGE_PICK"); check(fpick.run and ra.state(data.find("EDGE_PICK")) is True and opened[-1][0] == "EDGE_PICK", "Kenar seçimi açıldı + penceresi")
 D("PATCH"); check(fpick.run and opened[-1][1] == "Kenar seçimi", "Sınır yüzeyi: kenar seçimi penceresi")
-D("BOOL_UNION"); check(scene.minicad_bool_type == "UNION" and opened[-1][1] == "Boolean", "Boolean Birleştir: tür + araç penceresi")
+D("BOOL_UNION"); check(scene.blendcad_bool_type == "UNION" and opened[-1][1] == "Boolean", "Boolean Birleştir: tür + araç penceresi")
 check(not any(c[0] == "wm.call_panel" for c in calls), "eski Blender açılır paneli kullanılmıyor")
 D("BLEND_G1"); check(body.cad.surface_blend == "TANGENT", "Teğet (G1) gövde ayarı")
 D("SWEEP"); check(opened[-1][1] == "Profil süpürme", "Profil süpürme penceresi")
-D("REBUILD"); check(calls[-1][0] == "minicad.rebuild", "Yenile")
-D("STEP"); check(calls[-1][0] == "minicad.export_step", "STEP")
-D("CONS_SOLVE"); check(calls[-1][0] == "minicad.constraint_solve", "Çöz")
+D("REBUILD"); check(calls[-1][0] == "blendcad.rebuild", "Yenile")
+D("STEP"); check(calls[-1][0] == "blendcad.export_step", "STEP")
+D("CONS_SOLVE"); check(calls[-1][0] == "blendcad.constraint_solve", "Çöz")
 check(ra.state(data.find("SYM_BODY")) is True, "Ayna simetrisi açık görünür (gövde ayarı)")
 D("WIRE_MESH"); check(opened[-1][0] == "WIRE_MESH", "Mesh'ten tel kafes: pencere")
 
 # hata iletisi (poll)
-def _boom(*a, **k): raise RuntimeError("Operator bpy.ops.minicad.split_surface.poll() failed, context is incorrect")
-HOOKS["minicad.split_surface"] = _boom
+def _boom(*a, **k): raise RuntimeError("Operator bpy.ops.blendcad.split_surface.poll() failed, context is incorrect")
+HOOKS["blendcad.split_surface"] = _boom
 fsplit._STATE = {"active": None}
 m = D("SPLIT_FACE"); check(m and "poll" in m, f"poll hatası iletiye döner: {m}")
 
@@ -203,7 +203,7 @@ D("SK_REDO"); check(got_ev[-1][:3] == ("Z", True, True), "Yinele: Ctrl+Shift+Z")
 fdraw._STATE["active"].axis_lock = 1
 check(ra.state(data.find("AXLOCK")) is True, "eksen kilidi açık görünür")
 pk = KOp(); fpick._STATE = {"active": pk}
-mod_pick = sys.modules["mini_cad.pick"]; mod_pick._STATE = fpick._STATE
+mod_pick = sys.modules["blendcad.pick"]; mod_pick._STATE = fpick._STATE
 ra.key_pick("B"); check(got_ev[-1][0] == "B", "Fillet uygula düğmesi: kenar seçimine B")
 ra.key_pick("RET", ctrl=True); check(got_ev[-1][:3] == ("RET", False, True), "Yeni gövde: Ctrl+Enter")
 fdraw._STATE["active"] = None

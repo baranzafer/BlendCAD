@@ -1,5 +1,5 @@
 import re, numpy as np
-src=open("/home/claude/mini_cad/geometry.py",encoding="utf-8").read()
+src=open("/home/claude/blendcad/geometry.py",encoding="utf-8").read()
 m=re.search(r"def apply_features\(.*?(?=\n\n# ======)", src, re.S)
 log=[]
 def fake_try(cur, idxs, feats, polys, tol, *a):

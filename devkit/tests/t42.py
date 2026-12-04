@@ -32,7 +32,7 @@ bpy.app.handlers.persistent = lambda f: f
 bpy.utils = NS(units=NS(to_value=lambda sys_, cat, t: float(t.replace("mm", "")) / 1000 if t.endswith("mm") else float(t.rstrip("m"))))
 undo = []; bpy.ops = NS(ed=NS(undo_push=lambda message="": undo.append(message)), object=NS(mode_set=lambda mode: None))
 import importlib
-draw = importlib.import_module("mini_cad.draw")
+draw = importlib.import_module("blendcad.draw")
 dm = draw.dm
 # eğri verisi
 class BP(NS): pass
@@ -73,13 +73,13 @@ P = np.array([[0.1,0,0,0],[0,0.1,0,0],[0,0,-0.01,0],[0,0,0,1]])
 area = NS(type="VIEW_3D", regions=[region], spaces=NS(active=NS(region_3d=NS(perspective_matrix=P.tolist(), view_distance=10.0, view_matrix=Mat(np.eye(4))))), tag_redraw=lambda: None)
 ctx = NS(area=area, visible_objects=[curve], preferences=NS(system=NS(ui_scale=1.0)), window_manager=NS(modal_handler_add=lambda op: None),
          workspace=NS(status_text_set=lambda t: None), scene=NS(cursor=NS(location=(0,0,0)), objects=Objs({"Tel": curve}), unit_settings=NS(system="METRIC", length_unit="METERS", scale_length=1.0),
-         ray_cast=lambda *a: (False, None, None, None, None, None), minicad_auto_constraints=True, minicad_show_constraints=True, minicad_pick_plane=False, minicad_grid_snap=False, minicad_look_at=True), evaluated_depsgraph_get=lambda: None, active_object=curve, collection=None)
+         ray_cast=lambda *a: (False, None, None, None, None, None), blendcad_auto_constraints=True, blendcad_show_constraints=True, blendcad_pick_plane=False, blendcad_grid_snap=False, blendcad_look_at=True), evaluated_depsgraph_get=lambda: None, active_object=curve, collection=None)
 bpy.context = ctx; bpy.data = NS(objects=Objs({"Tel": curve}))
 bpy.app.timers = NS(register=lambda f, first_interval=0: None, is_registered=lambda f: True)
 core.fmt_len = lambda v: f"{v:.3f} m"
 core._transform_running = lambda: False
-cmod = importlib.import_module("mini_cad.constraints"); dm_ = importlib.import_module("mini_cad.drawmath")
-op = draw.MINICAD_OT_draw.__new__(draw.MINICAD_OT_draw); op.report = lambda *a: print("RAPOR", a)
+cmod = importlib.import_module("blendcad.constraints"); dm_ = importlib.import_module("blendcad.drawmath")
+op = draw.BLENDCAD_OT_draw.__new__(draw.BLENDCAD_OT_draw); op.report = lambda *a: print("RAPOR", a)
 op.invoke(ctx, NS())
 op._view_dir = lambda: np.array([0, 0, -1.0]); op._view_right = lambda: np.array([1.0, 0, 0])
 def ev(t, p=None, val="PRESS", uni="", shift=False, ctrl=False):
@@ -100,10 +100,10 @@ def tang():
     return round(float(np.linalg.norm(np.cross(t_arc,d))),6)
 def scenario(with_axis):
     cu.splines.clear(); curve.cad.constraints.clear(); cmod._last_pos.clear()
-    ctx.scene.minicad_auto_constraints = with_axis
+    ctx.scene.blendcad_auto_constraints = with_axis
     op._set_tool(ctx, "LINE"); op.dirty=True
     click((-1,-2)); click((-1.0,0.0) if with_axis else (-0.6,0.0)); key("RET"); key("RET", ctrl=True)
-    ctx.scene.minicad_auto_constraints = True
+    ctx.scene.blendcad_auto_constraints = True
     op._set_tool(ctx, "ARC3"); op.dirty=True
     lp = cu.splines[0].bezier_points[1].co
     click(tuple(np.asarray(lp)[:2])); click((1.5,0)); click((0.25,1.2)); key("RET"); key("RET", ctrl=True)

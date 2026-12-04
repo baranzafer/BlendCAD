@@ -1,5 +1,5 @@
 import re, numpy as np
-src=open("/home/claude/mini_cad/geometry.py",encoding="utf-8").read()
+src=open("/home/claude/blendcad/geometry.py",encoding="utf-8").read()
 ns={"np":np}
 m=re.search(r"def _corner_candidates\(.*?(?=\n\n\ndef )", src, re.S); exec(m.group(0), ns)
 class S:
