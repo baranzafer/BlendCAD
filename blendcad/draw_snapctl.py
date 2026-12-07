@@ -6,6 +6,7 @@ Türler:
   - Kenar (F6): kenar üstünde en yakın nokta ("Yakın")
   - Kılavuz (F7): yatay / dikey / paralel / dik / hiza / uzantı / yay devamı
   - Izgara (I): ızgara yakalaması
+  - Yüzey (F9, v0.41): imleç bir modelin üstündeyse yüzeyde çiz (AutoGrid; draw_surface.py)
   - Yakalama (F8): hepsini birden aç / kapa (Ctrl basılıyken hepsi geçici kapalı)
 
 BLENDCAD_OT_draw (draw.py) bu mixin'den miras alır; metotlar self üzerinden birbirini çağırır.
@@ -20,11 +21,14 @@ SNAP_CHIPS = (
     ("edges", "Kenar", "F6", "Kenar üstünde en yakın nokta"),
     ("guides", "Kılavuz", "F7", "Yatay / dikey / paralel / dik / hiza / uzantı kılavuzları"),
     ("grid", "Izgara", "I", "Izgara yakalaması"),
+    ("surf", "Yüzey", "F9", "Yüzeyde çiz (AutoGrid): model üstünde nokta yüzeye, köşe ve "
+                            "kenarlara yapışır"),
     ("all", "Yakalama", "F8", "Bütün yakalamalar (Ctrl basılıyken geçici kapalı)"),
 )
-SNAP_KEYS = {"F5": "pts", "F6": "edges", "F7": "guides", "F8": "all"}
+SNAP_KEYS = {"F5": "pts", "F6": "edges", "F7": "guides", "F8": "all", "F9": "surf"}
 _SCENE_PROP = {"pts": "blendcad_snap_points", "edges": "blendcad_snap_edges",
-               "guides": "blendcad_snap_guides", "grid": "blendcad_grid_snap"}
+               "guides": "blendcad_snap_guides", "grid": "blendcad_grid_snap",
+               "surf": "blendcad_autogrid"}
 NAMES = {k: n for k, n, _, _ in SNAP_CHIPS}
 
 COL_CHIP = (0.2, 0.2, 0.22, 0.92)
@@ -40,6 +44,8 @@ class SnapCtlMixin:
         self.snap_pts = bool(getattr(scene, "blendcad_snap_points", True))
         self.snap_edges = bool(getattr(scene, "blendcad_snap_edges", True))
         self.snap_guides = bool(getattr(scene, "blendcad_snap_guides", True))
+        self.snap_surf = bool(getattr(scene, "blendcad_autogrid", False))
+        self.surf = None
         self.sbar_hover = None
 
     def _snapctl_sync(self, scene):
@@ -71,7 +77,9 @@ class SnapCtlMixin:
             except Exception:
                 pass
         msg = f"{NAMES[ident]} yakalaması {'açık' if on else 'kapalı'}"
-        if ident != "all" and on and not self.snap_on:
+        if ident == "surf":
+            msg = f"Yüzeyde çiz {'açık' if on else 'kapalı'}"
+        if ident not in ("all", "surf") and on and not self.snap_on:
             msg += " (Yakalama F8 ile kapalı: hepsi devre dışı)"
         return msg
 
@@ -165,7 +173,7 @@ class SnapCtlMixin:
             _rect(x0, y0, x1, y1, col)
             name = NAMES[ident]
             key = next(k for i, _n, k, _t in SNAP_CHIPS if i == ident)
-            txt_col = COL_TEXT if (on and (master or ident == "all")) else COL_CHIP_DIM
+            txt_col = COL_TEXT if (on and (master or ident in ("all", "surf"))) else COL_CHIP_DIM
             _text(x0 + 6 * s, y0 + 6 * s, name, txt_col, int(11 * s))
             _text(x1 - (8 + 7 * len(key)) * s, y0 + 6 * s, key, COL_CHIP_DIM, int(10 * s))
         items = self._sbar_items()

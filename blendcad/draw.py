@@ -86,6 +86,7 @@ from .draw_snapctl import SnapCtlMixin
 from .draw_select import SelectMixin
 from .draw_orient import ORIENTS, OrientMixin
 from .draw_knife import KnifeMixin
+from .draw_surface import SurfaceMixin
 from .draw_common import CLICK_SHAPES, MODIFY_TOOLS, PICK_TOOLS, TOOL_CYCLES, XFORM_TOOLS
 
 
@@ -101,7 +102,7 @@ def _opacity_refresh(drawing):
 class BLENDCAD_OT_draw(JunctionMixin, SnapMixin, PlaneMixin, SketchMixin, EditMixin, ConstraintUIMixin, RenderMixin,
                       ModifyMixin, TransformMixin, ShapeMixin, DimMixin, TextMixin,
                       SketchConsMixin, SnapCtlMixin, SelectMixin, OrientMixin,
-                      KnifeMixin, bpy.types.Operator):
+                      KnifeMixin, SurfaceMixin, bpy.types.Operator):
     bl_idname = "blendcad.draw"
 
     bl_label = "Tel Kafes Çiz"
@@ -328,7 +329,7 @@ class BLENDCAD_OT_draw(JunctionMixin, SnapMixin, PlaneMixin, SketchMixin, EditMi
                    "araç  |  C: kapat  "
                    "|  F: yüzey  |  Ctrl+Z / Ctrl+Shift+Z: taslakta geri al / yinele  |  Shift+Q: düzlem seç  |  G: geçici zemin  |  X/Y/Z: eksen kilidi  |  Shift+X/Y/Z, V: düzlem  |  I: ızgara "
                    f"{'açık' if self.grid_on else 'kapalı'}  |  F5 nokta · F6 kenar · F7 kılavuz · "
-                   "F8 tüm yakalama  |  Shift: 15°  |  Ctrl: yakalama "
+                   "F8 tüm yakalama  |  F9 yüzeyde çiz  |  Shift: 15°  |  Ctrl: yakalama "
                    "yok  |  Esc: duraklat")
         if self.msg:
             txt = f"{self.msg}   —   {txt}"
@@ -1036,6 +1037,10 @@ def register():
         name="Göreli Sürükleme", description="Taslak noktası / tutamacı imlecin altına atlamaz, "
         "farenin hareketi kadar kayar (hassas düzenleme). Kapalıyken nokta imlecin altına gelir",
         default=True)
+    bpy.types.Scene.blendcad_autogrid = bpy.props.BoolProperty(
+        name="Yüzeyde Çiz", description="İmleç bir modelin üstündeyse nokta yüzeye konur, "
+        "çizim düzlemi oradaki teğet düzlem olur; modelin köşe ve kenarlarına yapışılır "
+        "(AutoGrid, F9)", default=False)
     bpy.types.Scene.blendcad_orient = bpy.props.EnumProperty(
         name="Pivot Yönelimi", description="Taslak noktası sürüklenirken pivot okları ve "
         "X / Y / Z kilitlerinin eksen takımı (virgül: sıradaki)",
@@ -1089,7 +1094,7 @@ def unregister():
         sv.remove(_on_save_pre)
     for name in ("blendcad_grid_snap", "blendcad_snap_points", "blendcad_snap_edges",
                  "blendcad_snap_guides", "blendcad_snap_radius", "blendcad_orient",
-                 "blendcad_drag_relative",
+                 "blendcad_drag_relative", "blendcad_autogrid",
                  "blendcad_grid_alpha",
                  "blendcad_grid_fade",
                  "blendcad_grid_size", "blendcad_draw_target",

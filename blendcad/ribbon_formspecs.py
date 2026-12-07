@@ -441,6 +441,9 @@ def settings(ui, ctx):
         ui.prop(sc, "blendcad_snap_radius")
         ui.label("F5 nokta · F6 kenar · F7 kılavuz · I ızgara · F8 hepsi · Ctrl: geçici yok",
                  "dim")
+    if hasattr(sc, "blendcad_autogrid"):
+        ui.prop(sc, "blendcad_autogrid", style="check")
+        ui.label("F9: model üstünde yüzeyde çiz, köşe / kenarlara yapış (AutoGrid)", "dim")
     if hasattr(sc, "blendcad_orient"):
         ui.section("Pivot")
         ui.prop(sc, "blendcad_orient")

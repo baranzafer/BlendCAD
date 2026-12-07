@@ -50,6 +50,7 @@ SCENE_TOGGLES = {
     "OPT_SNAP_PTS": ("blendcad_snap_points", True),        # v0.37.0: yakalama türleri
     "OPT_SNAP_EDGE": ("blendcad_snap_edges", True),
     "OPT_SNAP_GUIDE": ("blendcad_snap_guides", True),
+    "OPT_AUTOGRID": ("blendcad_autogrid", True),           # v0.41.0: yüzeyde çiz
     "OPT_LOOK": ("blendcad_look_at", True),
     "OPT_FIRST": ("blendcad_pick_plane", True),
     "OPT_NEW": ("blendcad_draw_target", "NEW"),

@@ -270,6 +270,7 @@ class BLENDCAD_PT_select(_Sub, bpy.types.Panel):
             box.label(text="F5 nokta · F6 kenar · F7 kılavuz · F8 tüm yakalama · Ctrl: geçici yok")
             box.label(text="Seç (W): kutu / Shift+tık çoklu seçim · sağ tık: birleştir · V: tutamaç")
             box.label(text="Virgül: pivot yönelimi · Shift+K: Kes (çizgiyle böl)")
+            box.label(text="F9: yüzeyde çiz (model köşe / kenarlarına yapış)")
             if hasattr(context.scene, "blendcad_snap_radius"):
                 row = box.row(align=True)
                 row.prop(context.scene, "blendcad_snap_points", text="Nokta", toggle=True)
@@ -277,6 +278,8 @@ class BLENDCAD_PT_select(_Sub, bpy.types.Panel):
                 row.prop(context.scene, "blendcad_snap_guides", text="Kılavuz", toggle=True)
                 row.prop(context.scene, "blendcad_grid_snap", text="Izgara", toggle=True)
                 box.prop(context.scene, "blendcad_snap_radius")
+            if hasattr(context.scene, "blendcad_autogrid"):
+                box.prop(context.scene, "blendcad_autogrid")
             if hasattr(context.scene, "blendcad_orient"):
                 box.prop(context.scene, "blendcad_orient")
             if hasattr(context.scene, "blendcad_drag_relative"):

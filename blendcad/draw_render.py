@@ -167,7 +167,8 @@ class RenderMixin:
             if cur is not None and self.snap_kind is not None:
                 _marker(self.snap_kind, cur[0], cur[1], s, region)
             if cur is not None:
-                label = self.snap_kind or (info["kind"] if info is not None else "")
+                label = getattr(self, "surf_label", None) or self.snap_kind or \
+                    (info["kind"] if info is not None else "")
                 if label:
                     _text(cur[0] + 12 * self.ui_scale, cur[1] + 10 * self.ui_scale, label,
                           COL_SNAP, int(11 * self.ui_scale))
@@ -198,6 +199,7 @@ class RenderMixin:
                 self._draw_sketch2d(region)
                 self._draw_select2d(region)
                 self._draw_knife2d(region)
+                self._draw_surface2d(region)
                 self._jn_draw2d(region)
                 self._draw_pivot(region)
                 self._draw_track2d(region)

@@ -314,7 +314,8 @@ def _tool_lines():
                        f"{(getattr(op, 'temp', None) or {}).get('label')}")
             out.append(f"Yakalama türleri · nokta={getattr(op, 'snap_pts', None)} kenar="
                        f"{getattr(op, 'snap_edges', None)} kılavuz={getattr(op, 'snap_guides', None)} "
-                       f"ızgara={op.grid_on} · mıknatıs={op._magnet_px():.0f}px · seçili noktalar="
+                       f"ızgara={op.grid_on} yüzey={getattr(op, 'snap_surf', None)} "
+                       f"({(getattr(op, 'surf', None) or {}).get('obj')}) · mıknatıs={op._magnet_px():.0f}px · seçili noktalar="
                        f"{getattr(op, 'msel', None)} · pivot "
                        f"{getattr(bpy.context.scene, 'blendcad_orient', '?')}")
     except Exception as e:

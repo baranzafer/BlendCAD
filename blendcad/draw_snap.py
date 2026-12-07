@@ -479,6 +479,9 @@ class SnapMixin:
             v0 = self._signed_len(self.typed[0]) if self.typed[0] else None
             v1 = self._signed_len(self.typed[1]) if self.typed[1] else None
         locked = v0 is not None or v1 is not None
+        if not locked and self._surf_update(context, mx, my, ro, rd, snap, no_snap):
+            return                               # v0.41: yüzeyde çiz (AutoGrid)
+        self.surf = None
 
         # Çalışma düzlemi
         plane = self._cur_plane()

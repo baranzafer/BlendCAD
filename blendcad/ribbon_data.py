@@ -208,6 +208,12 @@ _SKETCH = [
           key="F7", toggle=True, small=True, short="Kılavuz"),
         B("OPT_GRID", "GRID", "Izgara", "Izgaraya hafif yakalama; aralık yakınlaştırmaya göre "
           "değişir.", key="I", toggle=True, small=True),
+        B("OPT_AUTOGRID", "AUTOGRID", "Yüzeyde çiz", "İmleç bir modelin üstündeyse nokta "
+          "yüzeye konur, çizim o noktadaki teğet düzlemde sürer (AutoGrid).",
+          ["Modelin köşe, kenar ortası ve kenarlarına yapışır (F5 / F6'ya uyar)",
+           "Kötü topolojili bir modelin üstünden temiz tel kafes çizmek için",
+           "Seçilmiş düzlemde (Shift+X/Y/Z, V), eksen kilidinde ve ölçü yazarken izlenmez"],
+          key="F9", toggle=True, small=True, short="Yüzey"),
         B("OPT_LOOK", "LOOK", "Düzleme bak", "Düzlem seçince görünüm düzleme döner.",
           toggle=True, small=True, short="Bak"),
         B("OPT_FIRST", "PLANE_PICK", "Önce düzlem",

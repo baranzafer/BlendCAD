@@ -87,7 +87,7 @@ class SketchMixin:
             if not self.stage:
                 self.stage = [cur]
                 base = self.plane or self.tmp_plane or self._make_plane(self.plane_mode, cur)
-                self.shape_plane = base.moved(cur)
+                self.shape_plane = self._surf_plane_at(cur) or base.moved(cur)
                 self.typed, self.field = ["", ""], 0
                 if t in CLICK_SHAPES:
                     from .draw_shapes import SHAPE_NAMES, STEPS
@@ -121,7 +121,7 @@ class SketchMixin:
             if t == "CARC" and not self.stage:
                 self.stage = [cur]                # önce merkez
                 base = self.tmp_plane or self._make_plane(self.plane_mode, cur)
-                self.plane = base.moved(cur)
+                self.plane = self._surf_plane_at(cur) or base.moved(cur)
                 return
             self.start = cur
             self.typed, self.field = ["", ""], 0      # ilk nokta X / Y ile yazılmış olabilir
@@ -136,6 +136,7 @@ class SketchMixin:
                 self.plane = (self.tmp_plane or self._make_plane(self.plane_mode, cur)).moved(cur)
             else:
                 self.plane = self.plane.moved(cur)
+            self.plane = self._surf_plane_at(cur) or self.plane   # v0.41: yüzeyde teğet düzlem
             self.out_h = None
             self._status(context, "")
             return
@@ -173,7 +174,8 @@ class SketchMixin:
         if closing:
             self._commit(context, cyclic=True)
             return
-        self.plane = self.plane.moved(self.segs[-1]["p"][3])
+        self.plane = self._surf_plane_at(self.segs[-1]["p"][3]) or \
+            self.plane.moved(self.segs[-1]["p"][3])
         self.preview = []
 
     def _pen_release(self, context):
@@ -203,7 +205,7 @@ class SketchMixin:
         if closing:
             self._commit(context, cyclic=True)
             return
-        self.plane = self.plane.moved(co)
+        self.plane = self._surf_plane_at(co) or self.plane.moved(co)
 
     def _close(self, context):
         self._finalize_stage()
