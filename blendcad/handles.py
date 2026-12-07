@@ -257,3 +257,51 @@ def bezier_types(prev, nxt, tl, tr):
     if nxt is not None and nxt.get("h0"):
         tr = nxt["h0"]
     return tl, tr
+
+
+# ---------------------------------------------------------------- v0.42.0: eğriden tutma
+
+SEG_T_MIN, SEG_T_MAX = 0.04, 0.96       # uçlara bu kadar yakın tutulursa nokta tutulmuş sayılır
+
+
+def bez_point(P, t):
+    """Kübik bezier noktası (P: 4 nokta)."""
+    P = [np.asarray(q, dtype=np.float64) for q in P]
+    s = 1.0 - t
+    return s * s * s * P[0] + 3 * s * s * t * P[1] + 3 * s * t * t * P[2] + t * t * t * P[3]
+
+
+def drag_segment(P, t, target):
+    """Eğrinin t noktası target'a gelecek biçimde iki iç tutamaç (P1, P2). En küçük toplam
+    kaydırma: k1·d1 + k2·d2 = d, |d1|² + |d2|² en küçük (tutamaçlar t'ye yakınlıklarıyla
+    orantılı kayar; uçlar yerinde kalır)."""
+    P = [np.asarray(q, dtype=np.float64) for q in P]
+    t = min(max(float(t), SEG_T_MIN), SEG_T_MAX)
+    d = np.asarray(target, dtype=np.float64) - bez_point(P, t)
+    k1 = 3.0 * (1.0 - t) ** 2 * t
+    k2 = 3.0 * (1.0 - t) * t * t
+    den = k1 * k1 + k2 * k2
+    return P[1] + d * (k1 / den), P[2] + d * (k2 / den)
+
+
+def seg_closest_t(P, project, m, n=48):
+    """Ekranda m'ye en yakın eğri noktası: (t, piksel uzaklığı). project(Q) → (px, ok)."""
+    ts = np.linspace(0.0, 1.0, n + 1)
+    P = [np.asarray(q, dtype=np.float64) for q in P]
+    s = 1.0 - ts
+    Q = (np.outer(s ** 3, P[0]) + np.outer(3 * s * s * ts, P[1]) +
+         np.outer(3 * s * ts * ts, P[2]) + np.outer(ts ** 3, P[3]))
+    px, ok = project(Q)
+    m = np.asarray(m, dtype=np.float64)
+    best = (None, np.inf)
+    for i in range(n):
+        if not (ok[i] and ok[i + 1]):
+            continue
+        a, b = px[i], px[i + 1]
+        ab = b - a
+        L2 = float(np.dot(ab, ab))
+        f = 0.0 if L2 < 1e-12 else min(max(float(np.dot(m - a, ab)) / L2, 0.0), 1.0)
+        dd = float(np.linalg.norm(a + ab * f - m))
+        if dd < best[1]:
+            best = (float(ts[i] + (ts[i + 1] - ts[i]) * f), dd)
+    return best

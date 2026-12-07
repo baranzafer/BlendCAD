@@ -214,6 +214,10 @@ _SKETCH = [
            "Kötü topolojili bir modelin üstünden temiz tel kafes çizmek için",
            "Seçilmiş düzlemde (Shift+X/Y/Z, V), eksen kilidinde ve ölçü yazarken izlenmez"],
           key="F9", toggle=True, small=True, short="Yüzey"),
+        B("OPT_VIS", "VIS", "Göstergeler", "İmleç ızgarasının opaklığı / yumuşaklığı / "
+          "yarıçapı, gizleme; yüzey ızgarası; düzlem seçimi karelerinin opaklığı.",
+          ["Alt+I: ızgarayı göster / gizle (yakalama yine çalışır)"],
+          key="Alt+I", small=True, short="Görünüm"),
         B("OPT_LOOK", "LOOK", "Düzleme bak", "Düzlem seçince görünüm düzleme döner.",
           toggle=True, small=True, short="Bak"),
         B("OPT_FIRST", "PLANE_PICK", "Önce düzlem",

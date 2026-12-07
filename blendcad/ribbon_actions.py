@@ -331,6 +331,7 @@ def state(btn):
             return False
         return (bid == "TAPPED") == (f.hole_kind == "TAPPED")
     if bid in ("PATCH", "FILLET", "BOOL", "SWEEP", "BODY", "ORDER", "SETTINGS", "CONS_LIST",
+               "OPT_VIS",
                "SURF_LIST", "BLEND", "KERNEL", "WIRE_MESH", "BOLT"):
         return _form_open(bid)
     return None

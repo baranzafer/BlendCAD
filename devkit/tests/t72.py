@@ -74,8 +74,11 @@ lx0, ly0, lx1, ly1 = ribbon.launcher_rect(1600, 900, 1.0, 0, 60, 52)
 check(ly1 <= 900 - 52, "başlatıcı başlıkların altında")
 rb = ribbon.Ribbon(1.0); rb.layout(p, 2400, 900, 46, 0, 52)
 small = [i for i in rb.items if i[4] == "btn" and data.find(i[5]) and data.find(i[5]).get("small")]
-check(len(small) == 16 and all(i[3] - i[1] < 20 for i in small), f"Yardımcı + Seçenekler: 16 küçük düğme (v0.37.0: Nokta / Kenar / Kılavuz yakalama; v0.41.0: Yüzey) ({len(small)})")
+check(len(small) == 17 and all(i[3] - i[1] < 20 for i in small), f"Yardımcı + Seçenekler: 17 küçük düğme (v0.37.0: Nokta / Kenar / Kılavuz yakalama; v0.41.0: Yüzey; v0.42.0: Görünüm) ({len(small)})")
 check(max(i[2] for i in rb.items) <= 2400, "şerit ekrana sığıyor")
+for W_ in (1600, 1920):
+    rb_ = ribbon.Ribbon(1.0); rb_.layout(p, W_, 900, 46, 0, 52)
+    check(max(i[2] for i in rb_.items) <= W_, f"şerit {W_} piksele sığıyor")
 
 # ---- sahte çizim / kenar seçimi / gövde
 class FakeDM:

@@ -329,7 +329,7 @@ class BLENDCAD_OT_draw(JunctionMixin, SnapMixin, PlaneMixin, SketchMixin, EditMi
                    "araç  |  C: kapat  "
                    "|  F: yüzey  |  Ctrl+Z / Ctrl+Shift+Z: taslakta geri al / yinele  |  Shift+Q: düzlem seç  |  G: geçici zemin  |  X/Y/Z: eksen kilidi  |  Shift+X/Y/Z, V: düzlem  |  I: ızgara "
                    f"{'açık' if self.grid_on else 'kapalı'}  |  F5 nokta · F6 kenar · F7 kılavuz · "
-                   "F8 tüm yakalama  |  F9 yüzeyde çiz  |  Shift: 15°  |  Ctrl: yakalama "
+                   "F8 tüm yakalama  |  F9 yüzeyde çiz  |  Alt+I ızgarayı gizle  |  Shift: 15°  |  Ctrl: yakalama "
                    "yok  |  Esc: duraklat")
         if self.msg:
             txt = f"{self.msg}   —   {txt}"
@@ -537,6 +537,11 @@ class BLENDCAD_OT_draw(JunctionMixin, SnapMixin, PlaneMixin, SketchMixin, EditMi
             return {"PASS_THROUGH"}          # v0.28.0: fare BlendCAD şeridinde: olay şeridin
         if press and getattr(self, "txt", None) is None and self._snap_key(context, event):
             return {"RUNNING_MODAL"}          # v0.37: F5–F8 (sürüklerken I): yakalama türleri
+        if press and event.type == "I" and event.alt and not event.ctrl and \
+                getattr(self, "txt", None) is None and self.phase == "DRAW":
+            self._status(context, self._grid_show_toggle(context))   # v0.42.0
+            self.area.tag_redraw()
+            return {"RUNNING_MODAL"}
         if press and event.type == "COMMA" and not (event.ctrl or event.alt) and \
                 self.sk_drag is None and getattr(self, "txt", None) is None and \
                 not self.typed[self.field] and self.phase == "DRAW":
@@ -1055,6 +1060,16 @@ def register():
         name="Izgara Görünürlüğü", description="Çizerken imleç çevresindeki ızgara çizgilerinin "
         "belirginliği (0 = gizli; yakalama yine çalışır)", default=0.22, min=0.0, max=1.0,
         subtype="FACTOR")
+    bpy.types.Scene.blendcad_grid_show = bpy.props.BoolProperty(
+        name="Izgarayı Göster", description="Çizerken imleç çevresindeki ızgarayı göster "
+        "(Alt+I; gizliyken ızgara yakalaması yine çalışır)", default=True)
+    bpy.types.Scene.blendcad_surf_grid = bpy.props.BoolProperty(
+        name="Yüzey Izgarası", description="Yüzeyde çizerken imleçte teğet düzlemde küçük "
+        "ızgarayı göster", default=True)
+    bpy.types.Scene.blendcad_plane_alpha = bpy.props.FloatProperty(
+        name="Düzlem Seçimi Opaklığı", description="Düzlem seçerken (Shift+Q, G) çizilen XY / "
+        "XZ / YZ karelerinin belirginliği (0 = gizli)", default=1.0, min=0.0, max=1.0,
+        subtype="FACTOR")
     bpy.types.Scene.blendcad_grid_fade = bpy.props.FloatProperty(
         name="Izgara Yumuşaklığı", description="Izgaranın kenara doğru silikleşmesi (spot ışığı "
         "gibi): 0 = keskin kenarlı daire, 1 = merkezden başlayan yumuşak geçiş",
@@ -1095,7 +1110,8 @@ def unregister():
     for name in ("blendcad_grid_snap", "blendcad_snap_points", "blendcad_snap_edges",
                  "blendcad_snap_guides", "blendcad_snap_radius", "blendcad_orient",
                  "blendcad_drag_relative", "blendcad_autogrid",
-                 "blendcad_grid_alpha",
+                 "blendcad_grid_alpha", "blendcad_grid_show", "blendcad_surf_grid",
+                 "blendcad_plane_alpha",
                  "blendcad_grid_fade",
                  "blendcad_grid_size", "blendcad_draw_target",
                  "blendcad_look_at",

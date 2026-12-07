@@ -416,15 +416,18 @@ class PlaneMixin:
             quads.append((self._quad(pl, (0.0, 0.0), S), PLANE_COLS[name], on))
         if hov is not None and hov[0] == "FACE":
             quads.append((self._quad(hov[1], (0.0, 0.0), S * 0.35), PLANE_COLS["FACE"], True))
+        k = float(getattr(bpy.context.scene, "blendcad_plane_alpha", 1.0))   # v0.42.0
+        if k <= 0.001:
+            return
         sh = gpu.shader.from_builtin("UNIFORM_COLOR")
         for q, col, on in quads:
             batch = batch_for_shader(sh, "TRIS", {"pos": [tuple(p) for p in q]},
                                      indices=[(0, 1, 2), (0, 2, 3)])
             sh.bind()
-            sh.uniform_float("color", col + ((0.16 if on else 0.05),))
+            sh.uniform_float("color", col + ((0.16 if on else 0.05) * k,))
             batch.draw(sh)
-            _poly([tuple(p) for p in q], col + ((0.8 if on else 0.3),), 2.0 if on else 1.0,
-                  region, closed=True)
+            _poly([tuple(p) for p in q], col + (min((0.8 if on else 0.3) * k, 1.0),),
+                  2.0 if on else 1.0, region, closed=True)
 
     def _draw_grid(self, region):
         pl = self._cur_plane() or self.tmp_plane
@@ -432,6 +435,8 @@ class PlaneMixin:
             return
         c = self.cursor
         sc = bpy.context.scene
+        if not getattr(sc, "blendcad_grid_show", True):     # v0.42.0: Alt+I gizler
+            return
         a = float(getattr(sc, "blendcad_grid_alpha", COL_GRID[3]))
         if a <= 0.001:
             return

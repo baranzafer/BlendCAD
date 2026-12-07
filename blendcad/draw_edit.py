@@ -55,17 +55,50 @@ class EditMixin:
                 best = ((pri, d[i]), key, items[int(i)][1])
         return None if best is None else (best[1], best[2])
 
+    def _seg_grab_ok(self):
+        """v0.42.0: eğriden tutma — kalemde ve süren zincirde (tık nokta koyar) kapalı."""
+        return self.tool != "PEN" and (self.tool == "SELECT" or self._anchor() is None) and \
+            self.phase == "DRAW"
+
+    def _seg_hit(self, mx, my):
+        """v0.42.0: imlecin altındaki taslak eğrisi: (("seg", si, j, t), nokta) ya da None.
+        Uçlara çok yakın tutulursa None (nokta tutulur)."""
+        if not self.sketch:
+            return None
+        M = np.array(self.rv3d.perspective_matrix, dtype=np.float64)
+
+        def project(Q):
+            px, ok, _ = _project(Q, M, self.region)
+            return px, ok
+
+        r = 7 * self.ui_scale
+        best = None
+        for si, st in enumerate(self.sketch):
+            for j, sg in enumerate(st["segs"]):
+                t, dd = hd.seg_closest_t(sg["p"], project, (mx, my))
+                if t is not None and dd <= r and (best is None or dd < best[0]):
+                    best = (dd, si, j, t)
+        if best is None or not (hd.SEG_T_MIN <= best[3] <= hd.SEG_T_MAX):
+            return None
+        _dd, si, j, t = best
+        return ("seg", si, j, t), hd.bez_point(self.sketch[si]["segs"][j]["p"], t)
+
     def _sketch_event(self, context, event, mx, my, press):
         """Taslak noktası / tutamacı üzerinde: üstüne gelince vurgula, basılı sürükleyince
         düzenle. Sürüklemeden bırakılırsa normal tık olarak çalışır."""
         if not self.sketch or self.tool.startswith("C_") or self.tool in MODIFY_TOOLS:
             if self.sk_hover is not None:
                 self.sk_hover = None
+                self.seg_hover = None
             return False
         if event.type in {"MOUSEMOVE", "INBETWEEN_MOUSEMOVE"}:
             h = self._sketch_hit(mx, my)
             if (h and h[0]) != (self.sk_hover and self.sk_hover[0]):
                 self.sk_hover = h
+                self.area.tag_redraw()
+            sh = self._seg_hit(mx, my) if h is None and self.tool == "SELECT" else None
+            if (sh is None) != (getattr(self, "seg_hover", None) is None) or sh is not None:
+                self.seg_hover = sh
                 self.area.tag_redraw()
             return False
         if event.type == "LEFTMOUSE" and press and self.pen is None:
@@ -79,6 +112,8 @@ class EditMixin:
                 pos = self._item_pos(key)
             else:
                 h = self._sketch_hit(mx, my)
+                if h is None and self._seg_grab_ok():
+                    h = self._seg_hit(mx, my)     # v0.42.0: eğrinin herhangi bir yerinden
                 if h is None:
                     return False
                 key, pos = h
@@ -87,9 +122,12 @@ class EditMixin:
                     self.sk_sel = key            # v0.34.0: birleşim → eğriler üzerinde kaydır
                     self.area.tag_redraw()
                     return True
+            self._refs_sync(context)              # yakalama referansları güncel olsun
             st = self.sketch[key[1]]
             base = self._cur_plane() or self.tmp_plane or self._make_plane(self.plane_mode, pos)
-            self.sk_sel = key
+            if key[0] == "seg":                  # eğri tutuldu: görünüşe dik düzlemde değil,
+                base = self._seg_plane(st["segs"][key[2]], pos)   # eğrinin düzleminde kayar
+            self.sk_sel = key if key[0] != "seg" else None
             self.typed, self.field = ["", ""], 0
             multi = self._msel_drag_keys(key)     # v0.37: Seç aracında çoklu seçim birlikte
             origs = {si: [dict(sg, p=tuple(np.array(q) for q in sg["p"]))
@@ -103,6 +141,7 @@ class EditMixin:
                             "orig": [dict(sg, p=tuple(np.array(q) for q in sg["p"]))
                                      for sg in st["segs"]],
                             "pos": np.asarray(pos, dtype=np.float64).copy(),
+                            "ctx": context,
                             "plane": base.moved(pos), "event": (mx, my),
                             "grab": self._grab_offset(base.moved(pos), pos, mx, my),
                             "multi": multi, "origs": origs,
@@ -111,6 +150,24 @@ class EditMixin:
             self.area.tag_redraw()
             return True
         return False
+
+    def _seg_plane(self, sg, pos):
+        """Tutulan eğrinin düzlemi (düz / belirsizse çizim ya da görünüş düzlemi)."""
+        P = [np.asarray(q, dtype=np.float64) for q in sg["p"]]
+        n = np.zeros(3)
+        for a, b in ((P[1] - P[0], P[3] - P[0]), (P[2] - P[0], P[3] - P[0]),
+                     (P[1] - P[0], P[2] - P[0])):
+            c = np.cross(a, b)
+            if float(np.linalg.norm(c)) > float(np.linalg.norm(n)):
+                n = c
+        ln = float(np.linalg.norm(n))
+        chord = float(np.linalg.norm(P[3] - P[0])) + 1e-12
+        if ln > 1e-6 * chord * chord:
+            return dm.Plane.from_normal(pos, n / ln, "SEG", u_hint=self._view_right())
+        pl = self._cur_plane() or self.tmp_plane
+        if pl is not None and abs(float(np.dot(pl.n, P[3] - P[0]))) < 1e-9 * chord + 1e-12:
+            return pl.moved(pos)
+        return dm.Plane.from_normal(pos, -self._view_dir(), "VIEW", u_hint=self._view_right())
 
     def _grab_offset(self, plane, pos, mx, my):
         """v0.39.0: göreli sürükleme — basılan yer ile noktanın farkı (düzlemde). Nokta
@@ -337,7 +394,7 @@ class EditMixin:
         """Sürüklemede ölçünün alındığı nokta: tutamaçta bağlı olduğu nokta, noktada
         çizgideki komşu nokta (önceki; yoksa sonraki)."""
         d = self.sk_drag
-        if d is None:
+        if d is None or d["key"][0] == "seg":
             return None
         if d["key"][0] == "h":
             return self._drag_anchor()
@@ -371,8 +428,11 @@ class EditMixin:
         ro, rd = self._ray(mx, my)
         p0 = d["pos"]
         self.info, self.snap_kind = None, None
+        self.surf = self.surf_label = None
         no_snap = self.ctrl or not self.snap_on
-        if d["axis"] is not None:
+        if d["axis"] is None and (new := self._surf_drag(d, mx, my, no_snap)) is not None:
+            pass                                   # v0.42.0: yüzeyde çiz açıkken yüzeyde
+        elif d["axis"] is not None:
             ax = np.asarray(d.get("avec") if d.get("avec") is not None else
                             np.eye(3)[d["axis"]], dtype=np.float64)
             glob = (d.get("aor") or "GLOBAL") == "GLOBAL"
@@ -471,6 +531,8 @@ class EditMixin:
         if key[0] == "pt":
             _move_node(segs, key[2], new, st["cyclic"])
             self._ht_refresh(segs, st["cyclic"], [key[2]])
+        elif key[0] == "seg":
+            self._seg_reshape(segs, st["cyclic"], key[2], key[3], new, d["orig"])
         else:
             mode = hd.handle_drag_mode(segs, st["cyclic"], key[2], key[3])   # v0.38.0
             _move_handle(segs, key[2], key[3], new, st["cyclic"], d["orig"], mode)
@@ -484,11 +546,30 @@ class EditMixin:
                  for si, orig in d["origs"].items()}
         lines[key[1]] = segs
         for k in multi:
-            _move_node(lines[k[1]], k[2], d["mpos"][k] + delta, self.sketch[k[1]]["cyclic"])
+            q = d["mpos"][k] + delta
+            if self.surf is not None:              # v0.42.0: yüzeyde diğer noktalar da yüzeyde
+                q = self._surf_project(d["ctx"], q)
+            _move_node(lines[k[1]], k[2], q, self.sketch[k[1]]["cyclic"])
         for si, sg_ in lines.items():
             js = [k[2] for k in [key] + list(multi) if k[1] == si and k[0] == "pt"]
             self._ht_refresh(sg_, self.sketch[si]["cyclic"], js)
             self.sketch[si]["segs"] = sg_
+
+    def _seg_reshape(self, segs, cyclic, j, t, new, orig):
+        """v0.42.0: eğri t noktasından tutulup new'e çekildi: iki iç tutamaç ayarlanır
+        (uçlar yerinde). Doğru / yay parçası eğriye döner; düğüm türleri tutamaç
+        sürüklemedeki gibi (Otomatik → Hizalı, Vektör → Serbest; teğet birleşim hizalı kalır)."""
+        sg = segs[j]
+        P1, P2 = hd.drag_segment(orig[j]["p"], t, new)
+        if sg["kind"] != "curve":
+            if sg["kind"] == "arc":                # yay bütünlüğünden ayrılır
+                sg["grp"] = 1 + max([int(s_.get("grp") or 0) for st_ in self.sketch
+                                     for s_ in st_["segs"]] + [int(getattr(self, "_grp", 0))])
+            sg["kind"] = "curve"
+            sg["auto"] = []
+        for w, q in ((1, P1), (2, P2)):
+            mode = hd.handle_drag_mode(segs, cyclic, j, w)
+            _move_handle(segs, j, w, q, cyclic, orig, mode)
 
     @staticmethod
     def _ht_refresh(segs, cyclic, js):
@@ -532,6 +613,19 @@ class EditMixin:
                 r = 3.5 * s
                 _poly([(p[0] - r, p[1] - r), (p[0] + r, p[1] - r), (p[0] + r, p[1] + r),
                        (p[0] - r, p[1] + r)], col, 1.6, region, closed=True)
+        seg = drag if drag is not None and drag[0] == "seg" else \
+            (getattr(self, "seg_hover", None) or (None,))[0]
+        if seg is not None and seg[1] < len(self.sketch) and \
+                seg[2] < len(self.sketch[seg[1]]["segs"]):   # v0.42.0: tutulan / üstündeki eğri
+            P = self.sketch[seg[1]]["segs"][seg[2]]["p"]
+            pts = [self._px(hd.bez_point(P, t)) for t in np.linspace(0.0, 1.0, 25)]
+            if all(q is not None for q in pts):
+                _poly(pts, COL_RUBBER, 2.5, region)
+            g = self._px(hd.bez_point(P, seg[3]))
+            if g is not None:
+                c = [(g[0] + 4.5 * s * math.cos(a_), g[1] + 4.5 * s * math.sin(a_))
+                     for a_ in np.linspace(0, 2 * math.pi, 13)[:-1]]
+                _poly(c, COL_RUBBER, 2.0, region, closed=True)
 
     def _draw_drag_input(self, region, cur):
         """Sürüklerken dinamik ölçü (çizimdeki gibi): ölçü noktasından uzunluk ve açı,

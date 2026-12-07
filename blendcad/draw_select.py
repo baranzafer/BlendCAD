@@ -110,6 +110,9 @@ class SelectMixin:
             return None                          # sürükleme draw_edit'te başlar
         if h is not None:
             return None                          # tutamaç: tek başına sürüklenir
+        if not (event.shift or event.ctrl) and self._seg_hit(mx, my) is not None:
+            self.msel = []
+            return None                          # v0.42.0: eğriden tutup şekillendir (draw_edit)
         s = self.ui_scale
         if mx > self.region.width - 110 * s and my > self.region.height - 260 * s:
             return None                          # sağ üst: Blender'ın gezinme gizmosu

@@ -83,6 +83,17 @@ class SnapCtlMixin:
             msg += " (Yakalama F8 ile kapalı: hepsi devre dışı)"
         return msg
 
+    def _grid_show_toggle(self, context):
+        """v0.42.0: Alt+I — imleç ızgarasını (ve yüzey ızgarasını) göster / gizle."""
+        sc = context.scene
+        on = not bool(getattr(sc, "blendcad_grid_show", True))
+        try:
+            sc.blendcad_grid_show = on
+            sc.blendcad_surf_grid = on
+        except Exception:
+            pass
+        return "Izgara " + ("gösteriliyor" if on else "gizli (yakalama yine çalışır)")
+
     def _magnet_px(self):
         """Uç / nokta mıknatısının yarıçapı (piksel): imleç noktanın tam üstünde olmasa da
         bu uzaklıktaki uç yakalanır. Normal yakalama yarıçapından küçük olmaz."""

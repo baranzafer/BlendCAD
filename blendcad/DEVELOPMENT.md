@@ -1,4 +1,4 @@
-# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.41.0)
+# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.42.0)
 
 > **Ad değişikliği (v0.27.0):** eklentinin görünen adı **BlendCAD** oldu. Paket kimliği
 > (`id = "blendcad"`), klasör adı, `blendcad.*` operatörleri ve `BLENDCAD_*` sınıfları
@@ -12,7 +12,7 @@ hangi dosyaya bakılacağını söyler.
 
 ## 0. Yeni sohbette nasıl başlanır
 
-Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/focused-fermi-mcfxgu`** dalı (v0.41.0; v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
+Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/focused-fermi-mcfxgu`** dalı (v0.42.0; v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
 - Eklenti `blendcad/` klasöründe, testler ve araçlar `devkit/` klasöründe.
 - **Ad (v0.40.0):** proje BlendCAD. Depo `baranzafer/mini-cad` → `baranzafer/blendcad`, paket /
   eklenti kimliği `mini_cad` → `blendcad`, operatörler `minicad.*` → `blendcad.*`, sınıflar
@@ -804,7 +804,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `draw_plane.py` | 537 | PlaneMixin: düzlem seçimi (yön, sonra yükseklik), ızgara ve ızgara yakalama, düzleme bakış, geçici zemin (G) |
 | `draw_snap.py` | 965 | SnapMixin: nokta yakalama, çıkarım kılavuzları, kilitler, önizleme, T ile iz |
 | `draw_sketch.py` | 1012 | SketchMixin: nokta koyma, `_commit`, Bitir (`_finish_sketch`), oto kısıt, yüzey, taslak geri al / yinele |
-| `draw_edit.py` | 433 | EditMixin: taslak noktası / tutamaç sürükleme, pivot, sürüklerken yakalama, sürüklerken ölçü yardımcısı |
+| `draw_edit.py` | 666 | EditMixin: taslak noktası / tutamaç / eğri (v0.42.0, herhangi bir yerinden) sürükleme, pivot, sürüklerken yakalama, sürüklerken ölçü yardımcısı |
 | `draw_glyphs.py` | 271 | ConstraintUIMixin: kısıt için kenar / nokta seçimi, simge sağ tık menüsü |
 | `draw_render.py` | 280 | RenderMixin: 3D / 2D çizim işleyicileri, ölçü giriş kutusu |
 | `sketchmath.py` | 1239 | bpy'siz taslak düzenleme matematiği: bezier bölme, varlıklar, kesişimler, Kırp / Uzat / Böl / Ötele / Köşe yuvarla / Pah |
@@ -817,9 +817,9 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `draw_skcons.py` | 433 | SketchConsMixin: taslak kısıtları (uid referansı, canlı çözüm, Bitir'de gerçek kısıt), sağ tıkla silme |
 | `draw_snapctl.py` | 177 | SnapCtlMixin (v0.37.0): yakalama türleri (Nokta F5 / Kenar F6 / Kılavuz F7 / Izgara I / hepsi F8), alttaki yakalama çubuğu, uç mıknatısı yarıçapı (`_magnet_px`) |
 | `draw_select.py` | 491 | SelectMixin (v0.37.0): Seç aracında taslak noktası seçimi (tık / Shift / kutu, `msel`), birlikte taşıma, seçim menüsü (Birleştir / tutamaç türü / pivot yönelimi; V) ve `_merge_points`, `_set_handles` |
-| `handles.py` | 259 | bpy'siz tutamaç türleri (v0.38.0): segmentte `h0` / `h3`, `set_type`, `toggle_free_align`, Blender'ın otomatik tutamaç formülü (`auto_handles`), `refresh`, `handle_drag_mode`, `bezier_types` |
+| `handles.py` | 307 | bpy'siz tutamaç türleri (v0.38.0): segmentte `h0` / `h3`, `set_type`, `toggle_free_align`, Blender'ın otomatik tutamaç formülü (`auto_handles`), `refresh`, `handle_drag_mode`, `bezier_types`; v0.42.0 eğriden tutma: `bez_point`, `drag_segment`, `seg_closest_t` |
 | `draw_orient.py` | 243 | OrientMixin (v0.38.0): pivot yönelimleri (Global / Yerel / Normal / Görünüm / 3B imleç / Çizim düzlemi), virgül kısayolu, sürüklerken X / Y / Z ve Shift+X / Y / Z sırası, pivot altındaki yönelim yazısı |
-| `draw_surface.py` | 213 | SurfaceMixin (v0.41.0): Yüzeyde çiz (AutoGrid, F9) — imleç modelin üstündeyse nokta yüzeye, düzlem teğet düzleme; model köşe / kenar ortası / kenar yakalaması; imleçte küçük ızgara |
+| `draw_surface.py` | 277 | SurfaceMixin (v0.41.0): Yüzeyde çiz (AutoGrid, F9) — imleç modelin üstündeyse nokta yüzeye, düzlem teğet düzleme; model köşe / kenar ortası / kenar yakalaması; imleçte küçük ızgara; v0.42.0 sürüklemede yüzey (`_surf_drag`, `_surf_project`) |
 | `meshsnap.py` | 103 | v0.41.0, bpy'siz: mesh topolojisi (köşe → çokgen), yüz ve komşularının aday köşe / kenarları, ışına en yakın kenar noktası, model yakalaması (`pick`) |
 | `draw_knife.py` | 365 | KnifeMixin (v0.38.0): Kes aracı (Shift+K) — görünümde çekilen çizginin kesme düzlemi, taslakta bölme, kaydedilmiş eğriye düğüm ekleme |
 | `drawmath.py` | 627 | bpy'siz çizim matematiği: düzlemler, doğru / yay / daire / dikdörtgen, B-spline→Bézier (Boehm), Catmull-Rom, kalem, kılavuz rafinesi |
@@ -1411,6 +1411,37 @@ farenin hareketi kadar kayar (pivot okuna basınca da). Nokta / kenar / ızgara 
 imlece göre çalışır ve yakalanan noktaya tam oturur. `blendcad_drag_relative` (varsayılan açık;
 Ayarlar → Pivot) kapatılırsa eski davranış.
 
+**Eğriden tutup şekillendirme (v0.42.0;** kullanıcı: "eğriyi yalnız kontrol noktası ve
+tutamaçlarla değil, çizginin herhangi bir yerinden tutarak da değiştirebilmeliyim"):
+- Taslak eğrisinin üstüne basılı sürükle (Seç aracında her zaman; çizim araçlarında zincir
+  yokken, Kalem hariç). Uçlara `SEG_T_MIN` / `SEG_T_MAX` (0.04 / 0.96) kadar yakın tutulursa
+  nokta tutulur. Sürüklemeden tık eskisi gibi (çizim aracında çizgi başlar). Seç aracında üstüne
+  gelince eğri ve tutulacak nokta vurgulanır (`seg_hover`); Shift / Ctrl ile kutu seçimi.
+- Anahtar `("seg", si, j, t)`. `handles.drag_segment`: B(t) hedefe gelir, iç tutamaçlar
+  `k1 = 3(1−t)²t`, `k2 = 3(1−t)t²` ile en küçük toplam kaydırma (`d·k/(k1²+k2²)`); uçlar yerinde.
+  Doğru / yay parçası eğriye döner (yayda yeni `grp`, `auto` kısıtları silinir). İç tutamaçlar
+  `_move_handle` + `handle_drag_mode` ile: teğet birleşimde karşı tutamaç hizalı kalır,
+  Otomatik → Hizalı, Vektör → Serbest, köşede komşu dokunulmaz.
+- Sürükleme düzlemi eğrinin kendi düzlemi (`_seg_plane`; düz parçada çizim ya da görünüş
+  düzlemi). Ölçü yazımı yok (`_dim_anchor` None). Ctrl+Z geri alır.
+- Sürükleme başında yakalama referansları yenilenir (`_refs_sync`; önceki sürüklemeden kalan
+  eski orta noktaya yapışılıyordu).
+
+**Yüzeyde sürükleme (v0.42.0;** kullanıcı: "ilk eğri yüzeyi takip ediyor ama sonradan noktaları
+ve tutamaçları oynatırken serbest düzlemde oynuyor"): Yüzeyde çiz açıkken (açık düzlem kipi,
+düzlem / eksen kilidi ve yazılan ölçü yokken) nokta, tutamaç ve eğriden tutulan nokta
+`_surf_drag` ile imlecin altındaki model yüzeyine; göreli sürüklemede basılan yerin ekran farkı
+(`sk_drag["gpx"]`) korunur. Taslağın uç / orta / merkez yakalamaları ve modelin köşe / kenar
+ortası / kenarı geçerli; Ctrl yalnız yakalamayı kapatır. Çoklu seçimdeki diğer noktalar
+görünüş doğrultusunda yüzeye indirilir (`_surf_project`). Model dışında düzlemde sürüklenir.
+
+**Çizim göstergeleri (v0.42.0;** kullanıcı: "çizime başlarken çıkan ızgara göstergeleri arkayı
+görmeyi zorlaştırıyor, opaklık ayarı ve kapatma olmalı"): Alt+I imleç ızgarasını ve yüzey
+ızgarasını gizler / gösterir (`blendcad_grid_show`, `blendcad_surf_grid`; ızgara yakalaması
+değişmez). Şeritte Seçenekler → Görünüm (`OPT_VIS`) penceresi: göster, opaklık (hazır %0 / 10 /
+22 / 40), yumuşaklık, yarıçap, yüzey ızgarası, düzlem seçimi karelerinin opaklığı
+(`blendcad_plane_alpha`; 0 = gizli). Yüzey ızgarası `blendcad_grid_alpha`'yı izler.
+
 **Pivot yönelimi (v0.38.0, `draw_orient.py`;** kullanıcı: "nokta(lar)ı oynatırken pivota
 Transform Orientations seçenekleri"):
 - Global, Yerel (düzenlenen / etkin obje), Normal (noktada teğet = X, düzlem normali = Z; köşede
@@ -1462,7 +1493,7 @@ topolojili referans modelin yüzeyini takip ederek, köşe ve kenarlarını izle
 **Sahne ayarları:** `blendcad_grid_snap`, `blendcad_grid_alpha`, `blendcad_draw_target`,
 `blendcad_look_at`, `blendcad_pick_plane`, `blendcad_auto_constraints`,
 `blendcad_show_constraints`, `blendcad_snap_points`, `blendcad_snap_edges`,
-`blendcad_snap_guides`, `blendcad_snap_radius` (v0.37.0), `blendcad_orient` (v0.38.0), `blendcad_drag_relative` (v0.39.0), `blendcad_autogrid` (v0.41.0).
+`blendcad_snap_guides`, `blendcad_snap_radius` (v0.37.0), `blendcad_orient` (v0.38.0), `blendcad_drag_relative` (v0.39.0), `blendcad_autogrid` (v0.41.0), `blendcad_grid_show`, `blendcad_surf_grid`, `blendcad_plane_alpha` (v0.42.0).
 
 ---
 
@@ -1635,6 +1666,7 @@ Betiğin yaptıkları:
 | tools/bpy_health_check.py | GERÇEK Blender + OCC: fillet çok büyük → en büyük ölçü önerisi → uygulanır; büyük fillet uyarısı; çakışık yüzlü boolean → aracı kaydır; etkisiz boolean; yakın uç, kenar ortası uç, sıfır boy nokta düzeltmeleri; açık kabuk işaretleri; isteğe bağlı Öneriler PNG'si |
 | t79 | Delik hesapları: Pappus hacmi (düz, kör uçlu, düz dip, havşa başlı, havşalı), profil yüzeyin üstünden başlar, geçersiz değerler, ISO tabloları, birim ölçeği, açıklama |
 | tools/bpy_hole_check.py | GERÇEK Blender + OCC: her delik türünde çıkan hacim = analitik; iki delik; yatay delik; ağza pah; hatalı havşa; ön ayarlar (M8); yakalama adayları; yanı delen delik → içeri kaydır; hatalı delik önerisi; isteğe bağlı Delik penceresi PNG'si |
+| t87 | Eğriden tutma (v0.42.0): `drag_segment` / `seg_closest_t`, Seç'te vurgulama ve çekme (doğru → eğri, uçlar ve köşedeki komşu yerinde, kutu başlamaz, Ctrl+Z), teğet birleşim korunur, Çizgi aracında sürükle / tık, yay parçası (`grp`), yüzeyde nokta / model köşesi / Ctrl / eğriden / tutamaç sürüklemesi, F9 kapalıyken düzlem; Alt+I, düzlem opaklığı 0, Görünüm penceresi |
 | t86 | Yüzeyde çiz (v0.41.0): topoloji / aday köşe-kenar / pick, F9 ve yakalama çubuğu, yüzey noktası ve teğet düzlem normali, model köşesi (mıknatıs), kenar ortası, kenar, Ctrl, F6 kapalı, yüzeyde çizgi (noktalar yüzeyde, zincir düzlemi teğet), model dışı, XY kilidi, daire düzlemi ve ikinci adım, F9 kapalı, imleç ızgarası |
 | t85 | Ad değişikliği uyumluluğu (v0.40.0): eski `minicad_*` sahne ayarlarının taşınması (yeni varsa korunur, iki kez çalışma), eski çekirdek klasörünün bulunması (uzantı ve scripts/ yolları) |
 | t84 | Tutamaç türleri (Otomatik / Vektör / Hizalı / Serbest / geçiş, doğru ⇄ eğri, sürüklemede yeniden hesap, Otomatik → Hizalı, V menüsü, Bitir ve Taslağa al), pivot yönelimleri (virgül, Normal, ok ile ve X X ile eksen, Shift+X X düzlem, yazıya tık, menü), Kes (Shift+K, farklı derinlik, daire: iki yay / tek nokta, tıkla–tıkla, Esc, 15°, kaydedilmiş eğriye düğüm, aynı parçaya iki kesim), göreli sürükleme (v0.39.0: nokta, tutamaç, X kilidi, ayar kapalı) |
@@ -1727,6 +1759,8 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   değişmez) (v0.38.0).
 - Yüzeyde çiz kapalıyken (varsayılan) çizim eskisi gibi; açıkken bile model dışında, açık
   düzlemde ve ölçü yazarken eski akış. Model kenarı yakalaması eğriye bağlama yapmaz (v0.41.0).
+- Eğri gövdesinden sürükleme yalnız basılı sürüklemede; tık her araçta eskisi gibi. Kalemde ve
+  süren zincirde kapalı. Gizli ızgarada ızgara yakalaması çalışmaya devam eder (v0.42.0).
 
 ---
 
@@ -1981,6 +2015,12 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   Çizim düzlemi (virgül, pivot yazısı, menü; X X ile yönelimde eksen). Kes (Shift+K):
   görünümde çekilen çizgi ekranda kestiği taslak eğrilerini o noktada böler, kaydedilmiş
   eğrilere düğüm ekler. Yeni modüller `handles.py`, `draw_orient.py`, `draw_knife.py`; test t84.
+
+- **0.42.0:** Eğriyi herhangi bir yerinden tutup çekerek şekillendirme (tutamaçlar kendiliğinden,
+  uçlar yerinde, teğet birleşim korunur). Yüzeyde çiz açıkken nokta / tutamaç / eğri
+  sürüklemesi de yüzeyi izler (model köşe / kenarlarına yapışır). Çizim göstergeleri: Alt+I
+  ızgarayı gizler, şeritte Seçenekler → Görünüm penceresinde ızgara opaklığı / yumuşaklığı /
+  yarıçapı, yüzey ızgarası ve düzlem seçimi opaklığı. Test t87.
 
 - **0.41.0:** Yüzeyde çiz (AutoGrid, F9): imleç sahnedeki bir modelin üstündeyse nokta yüzeye
   konur ve çizim düzlemi oradaki teğet düzlem olur; modelin köşe (mıknatıs), kenar ortası ve

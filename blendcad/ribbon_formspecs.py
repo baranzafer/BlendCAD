@@ -413,6 +413,31 @@ def order(ui, ctx):
                   icon="CLOSE")
 
 
+# ---------------------------------------------------------------- Göstergeler (v0.42.0)
+
+def visual_form(ui, ctx):
+    """Çizim göstergeleri: imleç ızgarası, yüzey ızgarası, düzlem seçimi kareleri."""
+    sc = ctx.scene
+    ui.section("İmleç ızgarası")
+    if hasattr(sc, "blendcad_grid_show"):
+        ui.prop(sc, "blendcad_grid_show", style="check")
+    for n in ("blendcad_grid_alpha", "blendcad_grid_fade", "blendcad_grid_size"):
+        if hasattr(sc, n):
+            ui.prop(sc, n)
+    if hasattr(sc, "blendcad_grid_alpha"):
+        with ui.row():
+            for v in (0.0, 0.1, 0.22, 0.4):
+                ui.button("Gizli" if v == 0 else f"%{int(v * 100)}",
+                          lambda v=v: setattr(sc, "blendcad_grid_alpha", v),
+                          depress=abs(sc.blendcad_grid_alpha - v) < 1e-3)
+    ui.section("Diğer")
+    if hasattr(sc, "blendcad_surf_grid"):
+        ui.prop(sc, "blendcad_surf_grid", style="check")
+    if hasattr(sc, "blendcad_plane_alpha"):
+        ui.prop(sc, "blendcad_plane_alpha")
+    ui.label("Alt+I: ızgarayı göster / gizle · gizliyken yakalama yine çalışır", "dim")
+
+
 # ---------------------------------------------------------------- Ayarlar
 
 def settings(ui, ctx):
@@ -451,7 +476,8 @@ def settings(ui, ctx):
             ui.prop(sc, "blendcad_drag_relative", style="check")
         ui.label("Virgül (,): sıradaki yönelim · sürüklerken X X: yönelimde eksen", "dim")
     ui.section("Izgara")
-    for n in ("blendcad_grid_alpha", "blendcad_grid_fade", "blendcad_grid_size"):
+    for n in ("blendcad_grid_show", "blendcad_grid_alpha", "blendcad_grid_fade",
+              "blendcad_grid_size", "blendcad_surf_grid", "blendcad_plane_alpha"):
         if hasattr(sc, n):
             ui.prop(sc, n)
     ui.section("Hesap motoru")
@@ -1340,6 +1366,7 @@ FORMS = {
     "OPACITY": ("Saydamlık", "OPACITY", opacity_form, 290),
     "ORDER": ("İşlem sırası", "ORDER", order, 310),
     "SETTINGS": ("Ayarlar", "SETTINGS", settings, 300),
+    "OPT_VIS": ("Çizim göstergeleri", "VIS", visual_form, 290),
     "CONS_LIST": ("Kısıtlar ve ilişkiler", "CONS_LIST", constraints_form, 340),
     "KERNEL": ("Çekirdek", "KERNEL", kernel, 300),
     "WIRE_MESH": ("Mesh'ten tel kafes", "WIRE_MESH", wire_mesh, 300),

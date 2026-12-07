@@ -188,12 +188,76 @@ class SurfaceMixin:
         self._make_preview(plane)
         return True
 
+    # ------------------------------------------------------------ sürükleme (v0.42.0)
+
+    def _surf_drag_ok(self, d):
+        if not getattr(self, "snap_surf", False) or self.phase != "DRAW":
+            return False
+        if self.plane_mode in ("XY", "XZ", "YZ", "VIEW", "LOCK"):
+            return False
+        return d.get("plane_lock") is None and d.get("axis") is None and not any(self.typed)
+
+    def _surf_drag(self, d, mx, my, no_snap):
+        """Yüzeyde çiz açıkken taslak noktası / tutamacı / eğri sürüklenirken yeni konum:
+        imlecin altındaki model yüzeyi (göreli sürüklemede basılan yerin ekran farkı korunur),
+        modelin köşe / kenar ortası / kenarı ya da taslağın uç / orta / merkezi. Model yoksa
+        None (düzlemde sürükleme)."""
+        if not self._surf_drag_ok(d):
+            return None
+        if "gpx" not in d:
+            g = None
+            if d.get("grab") is not None:
+                q = self._px(d["pos"])
+                if q is not None:
+                    g = (q[0] - d["press"][0], q[1] - d["press"][1])
+            d["gpx"] = g or (0.0, 0.0)
+        qx, qy = mx + d["gpx"][0], my + d["gpx"][1]
+        ro, rd = self._ray(qx, qy)
+        ctx = d.get("ctx") or bpy.context
+        hit = self._surf_hit(ctx, ro, rd)
+        if hit is None:
+            return None
+        loc, n = hit[0], hit[1]
+        ms = None if no_snap else self._surf_mesh_snap(ctx, hit, qx, qy, ro, rd)
+        sk = None if no_snap else self._point_snap_excluding(qx, qy, ro, rd, self._drag_own())
+        d_sk = None
+        if sk is not None:
+            q = self._px(sk[0])
+            d_sk = float(np.hypot(q[0] - qx, q[1] - qy)) if q is not None else 0.0
+        self.info = {"kind": "Yüzey"}
+        if sk is not None and (ms is None or ms[1] != "Uç" or d_sk <= ms[3] + 1.0):
+            p = np.asarray(sk[0], dtype=np.float64)
+            self.snap_kind = sk[1]
+        elif ms is not None:
+            p = np.asarray(ms[0], dtype=np.float64)
+            self.snap_kind, self.surf_label = ms[1], ms[2]
+        else:
+            p = loc
+        tan = dm.Plane.from_normal(p, n, "SURF", u_hint=self._view_right())
+        self.surf = {"plane": tan, "pt": p.copy(), "obj": hit[2].name}
+        return p
+
+    def _surf_project(self, context, q):
+        """q noktasını görünüş doğrultusunda model yüzeyine indirir (yoksa q)."""
+        px = self._px(q)
+        if px is None:
+            return q
+        ro, rd = self._ray(*px)
+        hit = self._surf_hit(context, ro, rd)
+        return q if hit is None else hit[0]
+
     # ------------------------------------------------------------ çizim
 
     def _draw_surface2d(self, region):
         """Yüzey izlenirken imleçte teğet düzlemde küçük ızgara (AutoGrid görünümü)."""
         s = getattr(self, "surf", None)
         if s is None or self.cursor is None or self.phase != "DRAW":
+            return
+        sc = bpy.context.scene
+        if not getattr(sc, "blendcad_surf_grid", True):
+            return
+        alpha = float(getattr(sc, "blendcad_grid_alpha", COL_GRID[3]))
+        if alpha <= 0.001:
             return
         pl = s["plane"]
         c = s["pt"]
@@ -205,9 +269,9 @@ class SurfaceMixin:
                 p0 = self._px(c + a * t - b * h)
                 p1 = self._px(c + a * t + b * h)
                 if p0 is not None and p1 is not None:
-                    col = COL_GRID if i else (COL_GRID[0], COL_GRID[1], COL_GRID[2], 0.5)
+                    col = COL_GRID[:3] + (min(alpha * (1.0 if i else 2.3), 1.0),)
                     _poly([p0, p1], col, 1.0, region)
         tip = self._px(c + pl.n * h * 0.6)
         base = self._px(c)
         if tip is not None and base is not None:
-            _poly([base, tip], (0.4, 0.6, 1.0, 0.7), 1.5, region)
+            _poly([base, tip], (0.4, 0.6, 1.0, min(alpha * 3.2, 1.0)), 1.5, region)

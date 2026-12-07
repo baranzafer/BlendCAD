@@ -284,10 +284,15 @@ class BLENDCAD_PT_select(_Sub, bpy.types.Panel):
                 box.prop(context.scene, "blendcad_orient")
             if hasattr(context.scene, "blendcad_drag_relative"):
                 box.prop(context.scene, "blendcad_drag_relative")
+            if hasattr(context.scene, "blendcad_grid_show"):
+                box.prop(context.scene, "blendcad_grid_show")
             box.prop(context.scene, "blendcad_grid_alpha", slider=True)
             if hasattr(context.scene, "blendcad_grid_fade"):
                 box.prop(context.scene, "blendcad_grid_fade", slider=True)
                 box.prop(context.scene, "blendcad_grid_size")
+            if hasattr(context.scene, "blendcad_surf_grid"):
+                box.prop(context.scene, "blendcad_surf_grid")
+                box.prop(context.scene, "blendcad_plane_alpha", slider=True)
 
         box = layout.box()
         row = box.row(align=True)
