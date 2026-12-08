@@ -38,10 +38,15 @@ araba_m2c/
 3. Alternatif: doğrudan **Scripting > Run Script… > max2cycles_export.py**.
 
 ### Blender
-1. `blender_addon/max2cycles` klasörünü zip'leyin (ya da `python tools/make_zip.py` çalıştırın →
-   `dist/max2cycles.zip`).
-2. Blender: **Edit > Preferences > Get Extensions > ⌄ > Install from Disk…** ile zip'i seçin
-   (eski yöntem: Add-ons > Install…).
+> Blender'a **tek bir .py dosyası yüklenmez**; eklenti birden çok dosyadan oluşan bir pakettir.
+> `max_exporter/max2cycles_export.py` yalnızca 3ds Max içindir.
+
+1. Hazır zip: `max2cycles_blender_addon.zip` (bu klasörde). Açmayın, zip olarak kullanın.
+   Kendiniz oluşturmak isterseniz: `python tools/make_zip.py` → `dist/max2cycles.zip`.
+2. Blender: **Edit > Preferences > Get Extensions > sağ üstteki ⌄ menüsü > Install from Disk…**
+   ile zip'i seçin. (Ya da zip'i Blender penceresine sürükleyip bırakın.)
+3. Kurulduktan sonra: **File > Import > Max2Cycles Package (.m2c.json)** ve 3D görünümde **N**
+   tuşu > **Max2Cycles** sekmesi.
 
 ## Kullanım
 
