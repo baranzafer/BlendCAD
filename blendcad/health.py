@@ -7,7 +7,8 @@ aynı durum için yeniden hesaplanmaz (imza).
 
 Denetimler (bulgu: seviye, metin, işaret noktaları, düzeltmeler):
   Tel kafes  yakın ama değmeyen uç, nokta olmayan kenar ortasına bağlı uç, üst üste binen
-             kenar, çok kısa parça  →  uçları kaynat / kenarı böl / fazlayı sil
+             kenar, çok kısa parça, kıvrık mikro parça (v0.43.0)  →  uçları kaynat / kenarı böl /
+             fazlayı sil / noktaları birleştir
   Yüzey      kurulamayan yüzeyin döngü sorunu → onarım; neredeyse teğet ama kırık (G0)
              komşu yüzeyler → Teğet (G1) birleşim; kapalı olmayan katı → serbest kenarlar
   Fillet     başarısız: teşhisten en büyük uygulanabilir ölçü, sorunlu kenarı çıkarma, köşe
@@ -269,6 +270,20 @@ def check_curves(curves, tol=None):
                       "noktalar). Görünmez ama kenar seçimi, yüzey bölme ve fillet bu noktada "
                       "takılır; o kenardan kurulan yüzey fazladan köşe görür", [lst[0][1][0]],
                       fixes))
+    # v0.43.0: kıvrık mikro parça (kanca): iki noktayı birleştir
+    by_sp = {}
+    for r, P in segs:
+        by_sp.setdefault((r[0].name, r[1]), []).append((r, P))
+    for iss in loopfix.hooks(list(by_sp.values()), tol, names=_ref_name):
+        r = iss["fix"]["ref"]
+        sp = r[0].data.splines[r[1]]
+        fixes = []
+        if sp.type == "BEZIER" and not (sp.use_cyclic_u and
+                                        r[2] == len(sp.bezier_points) - 1):
+            fixes.append(("Noktaları birleştir", (lambda o=r[0].name, si=r[1], k=r[2]:
+                                                   collapse_segment(o, si, k)), "CLOSE_LOOP"))
+        out.append(_F(f"wire:HOOK:{r[0].name}/{r[1]}/{r[2]}", "warn", iss["msg"], iss["pts"],
+                      fixes))
     zero_keys = {core._ref_key(r) for lst in zero.values() for r, _P in lst}
     allsegs = [(r, P) for r, P in allsegs if core._ref_key(r) not in zero_keys]
     for k, iss in enumerate(loopfix.scan(allsegs, tol, names=_ref_name)):
@@ -351,6 +366,61 @@ def remove_zero_segments(obname, si, ks):
         raise core.CadError(f"Doğrulama başarısız: {got} nokta (beklenen {n - len(drop)})")
     return f"{obname} eğri {si + 1}: {len(ks)} fazla nokta kaldırıldı (eğri sona taşındı, " \
         "bağlı yüzeyler korundu)"
+
+
+def _node_degree(world, tol):
+    """Bu noktada biten / başlayan görünür eğri parçası sayısı (birleşim derecesi)."""
+    n = 0
+    for ob in bpy.context.scene.objects:
+        if ob.type != "CURVE":
+            continue
+        mw = ob.matrix_world
+        for sp in ob.data.splines:
+            if sp.type != "BEZIER":
+                continue
+            bps = sp.bezier_points
+            m = len(bps)
+            for i, bp in enumerate(bps):
+                if (mw @ bp.co - world).length <= tol:
+                    ends = 2 if (sp.use_cyclic_u or 0 < i < m - 1) else 1
+                    n += ends if m > 1 else 0
+    return n
+
+
+def collapse_segment(obname, si, k):
+    """v0.43.0: kısa (kıvrık) k. parçanın iki noktasını birleştirir. Birleşim derecesi büyük
+    olan nokta yerinde kalır (eşitse parçanın sonu); öbür noktaya bağlı her eğri ucu oraya
+    taşınır (tutamaçlarıyla), sonra sıfır boy kalan parça kaldırılır. Yüzey / kısıt
+    referansları korunur (remove_zero_segments)."""
+    ob = bpy.data.objects[obname]
+    sp = ob.data.splines[si]
+    if sp.type != "BEZIER":
+        raise core.CadError("Yalnız bezier eğride yapılabilir")
+    bps = sp.bezier_points
+    if k + 1 >= len(bps):
+        raise core.CadError("Kapanış kenarındaki parça bu yolla birleştirilemez")
+    mw = ob.matrix_world
+    a, b = mw @ bps[k].co, mw @ bps[k + 1].co
+    tol = max((a - b).length * 0.05, 1e-7)
+    keep, gone = (a, b) if _node_degree(a, tol) > _node_degree(b, tol) else (b, a)
+    moved = 0
+    for o in bpy.context.scene.objects:
+        if o.type != "CURVE":
+            continue
+        inv = o.matrix_world.inverted()
+        for sp_ in o.data.splines:
+            if sp_.type != "BEZIER":
+                continue
+            for bp in sp_.bezier_points:
+                if (o.matrix_world @ bp.co - gone).length <= tol:
+                    d = inv @ keep - bp.co
+                    bp.co = bp.co + d
+                    bp.handle_left = bp.handle_left + d
+                    bp.handle_right = bp.handle_right + d
+                    moved += 1
+    remove_zero_segments(obname, si, [k])
+    return f"{obname} eğri {si + 1}: kısa parçanın iki noktası birleştirildi ({moved} uç " \
+        "taşındı, bağlı yüzeyler korundu)"
 
 
 def _issue_refs(fx):

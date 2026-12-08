@@ -1,4 +1,4 @@
-# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.42.0)
+# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.43.0)
 
 > **Ad değişikliği (v0.27.0):** eklentinin görünen adı **BlendCAD** oldu. Paket kimliği
 > (`id = "blendcad"`), klasör adı, `blendcad.*` operatörleri ve `BLENDCAD_*` sınıfları
@@ -12,7 +12,7 @@ hangi dosyaya bakılacağını söyler.
 
 ## 0. Yeni sohbette nasıl başlanır
 
-Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/focused-fermi-mcfxgu`** dalı (v0.42.0; v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
+Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/focused-fermi-mcfxgu`** dalı (v0.43.0; v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
 - Eklenti `blendcad/` klasöründe, testler ve araçlar `devkit/` klasöründe.
 - **Ad (v0.40.0):** proje BlendCAD. Depo `baranzafer/mini-cad` → `baranzafer/blendcad`, paket /
   eklenti kimliği `mini_cad` → `blendcad`, operatörler `minicad.*` → `blendcad.*`, sınıflar
@@ -194,6 +194,14 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
     - İki karşı kenarın segment sayısı eşit ve köşeleri yay oranı olarak yakınsa
       (`PARAM_JOINT_TOL` 0.15) köşe köşeye eşlenir (ortak konum iki oranın ortalaması).
     - Noktaya inmiş kenar (3 kenarlı yamanın tepesi) eskisi gibi.
+    - **Yakın sınır hizalama** (v0.43.0, `_snap_opposite`; kullanıcı: tampon köşesi): karşı
+      kenarda çok yakın ama eşit olmayan iç sınır (0.25 / 0.2519, fark ≤ `PARAM_KNOT_SNAP`
+      0.02) eşitlenir; yoksa OCC orada dar bir düğüm aralığı açıyor, yüzey 0.1 mm'lik
+      kıvrımla katlanıyordu ("katlanıyor" uyarısı). Sıra korunur, geometri aynı.
+    - **3 kenarlı yamada taban** (v0.43.0, `_tri_to_quad`): taban en eğri (eşitse en uzun)
+      kenar; ama o seçimde iki yan kenarın boy oranı < `TRI_SLIVER` 0.2 ise (ince şerit),
+      yan kenarları en dengeli yapan kenarlardan en eğrisi taban olur (kullanıcı modelinde
+      2,5 cm'lik kenar 65 cm'lik kenarla eşleşip yüzey katlanıyor, 63 bin üçgen çıkıyordu).
     - `_loop_sides`: kenarları döngü yönüne çevirir (önce `_hermite` içindeydi). `_coons`,
       `_coons_surface`, `_hermite` aynı parametreyi kullanır.
   - **Uydurma denetimi** (`_fit_grid`): OCC'nin `GeomAPI_PointsToBSplineSurface` yaklaşık
@@ -583,6 +591,13 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
     - Yüzey: kurulamayan yüzeyin döngü onarımı (yüzeyin kendi segmentlerine yazılır),
       katlanma uyarısı → Dolgu, neredeyse teğet (1–12°) ama keskin komşu yüzeyler → Teğet
       (G1) (iki düzlemde önerilmez), kapalı olmayan katı → serbest kenarlar işaretli.
+    - **Kıvrık mikro parça (v0.43.0;** kullanıcı: tampon köşesi). Bir spline'da komşusunun
+      %6'sından kısa ve içinde ≥90° dönen (ya da %2'den kısa) parça (`loopfix.hooks`). Bir
+      ucun 2–3 mm yanına yapışınca otomatik / hizalı tutamaçlar parçayı kanca gibi büker;
+      sınırında bu parça olan yüzey katlanır, mesh 60 bin+ üçgene çıkar (kullanıcı dosyasında
+      2,82 mm / 175°). "Noktaları birleştir" (`health.collapse_segment`): bağlantısı çok olan
+      nokta kalır, diğer noktaya oturan tüm eğri uçları (tutamaçlarıyla) oraya taşınır, sonra
+      `remove_zero_segments` (referanslar ve kısıtlar korunur).
     - Fillet: başarısızsa teşhis metninden "en fazla ≈X" → "Ölçüyü 0.97·X yap", "X ile
       yapılabiliyor" → o ölçü + "En büyük ölçüyü bul (ayrıntılı teşhis)", "tek tek … (ör.
       nokta)" → o kenarı fillet'ten çıkar, "Kenar kenar" → köşe modu, işlem sırası →
@@ -790,7 +805,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `engine_host.py` | 52 | Alt süreç girişi; paketi sahte `blendcad_engine` paketi olarak yükler |
 | `jobs.py` | 380 | Süreç istemcisi (ensure / submit / call (bekleme sınırı, geç sonuç) / control / poll / stop / cancel / running / describe) |
 | `errors.py` | 2 | `CadError` |
-| `geometry.py` | 3180 | OCC işlemleri: yüzey kurucu, assemble, fillet / chamfer, boolean, mesh→katı, tessellate, STEP, kenar poligonları, hayalet fillet |
+| `geometry.py` | 4177 | OCC işlemleri: yüzey kurucu, assemble, fillet / chamfer, boolean, mesh→katı, tessellate, STEP, kenar poligonları, hayalet fillet |
 | `core.py` | 2028 | PropertyGroup'lar (Feature, GeoEdge, CRef, Constraint, ObjectProps), eğri okuma, gather / _apply / rebuild, canlı güncelleme |
 | `solver.py` | 185 | numpy kısıt çözücü: ağırlıklı Gauss-Newton, en az hareket; `residual`, `evaluate`, `solve`, `measure` |
 | `constraints.py` | 590 | Kısıt çözümünü çalıştırma (`solve_all`), ekleme / kontrol / silme, canlı tetikleme, operatörler, kayıt |
@@ -843,9 +858,9 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `ribbon_ctx.py` | 625 | Bağlam: boşta üzerine gelme (eğri / yüzey), vurgu çizimi, sağ tık menülerinin içeriği ve eylemleri, çizim / kenar seçimi kancaları |
 | `ribbon_menu.py` | 139 | Sağ tık mini menüsü (bpy'siz) |
 | `notify.py` | 251 | Bildirim merkezi (bpy'siz): önem grupları, 45 sn, çarpı, süren durum eşitleme, düğmeli sorular, süren hesap satırı |
-| `loopfix.py` | 270 | Yüzey sınırı teşhisi ve onarım planı (bpy'siz) |
+| `loopfix.py` | 410 | Yüzey sınırı teşhisi ve onarım planı (bpy'siz); v0.43.0 kıvrık mikro parça (`hooks`, `turning`) |
 | `repair.py` | 257 | Onarımı eğri verisinde uygula, seçimi güncelle, yüzeyi yeniden dene, pencere / işaret verisi |
-| `health.py` | 952 | Model denetimi: her tam hesaptan / Bitir'den sonra bulgular ve onaylı düzeltmeler |
+| `health.py` | 1262 | Model denetimi: her tam hesaptan / Bitir'den sonra bulgular ve onaylı düzeltmeler |
 | `holemath.py` | 158 | Delik standartları (ISO), döndürme profili, Pappus hacmi, açıklama (bpy'siz) |
 | `hole.py` | 500 | Delik yerleştirme aracı: hayalet (gerçek kesit profili), yakalama, tık / geri al / bitir / vazgeç, ön ayarlar |
 | `threadmath.py` | 720 | Diş standartları, periyodik profil, yuvarlatma, dik ofset, delik / vida çokgenleri, geçme, vida başı / somun tabloları (bpy'siz) |
@@ -1666,6 +1681,7 @@ Betiğin yaptıkları:
 | tools/bpy_health_check.py | GERÇEK Blender + OCC: fillet çok büyük → en büyük ölçü önerisi → uygulanır; büyük fillet uyarısı; çakışık yüzlü boolean → aracı kaydır; etkisiz boolean; yakın uç, kenar ortası uç, sıfır boy nokta düzeltmeleri; açık kabuk işaretleri; isteğe bağlı Öneriler PNG'si |
 | t79 | Delik hesapları: Pappus hacmi (düz, kör uçlu, düz dip, havşa başlı, havşalı), profil yüzeyin üstünden başlar, geçersiz değerler, ISO tabloları, birim ölçeği, açıklama |
 | tools/bpy_hole_check.py | GERÇEK Blender + OCC: her delik türünde çıkan hacim = analitik; iki delik; yatay delik; ağza pah; hatalı havşa; ön ayarlar (M8); yakalama adayları; yanı delen delik → içeri kaydır; hatalı delik önerisi; isteğe bağlı Delik penceresi PNG'si |
+| t88 | Tampon köşesi (v0.43.0): `loopfix.hooks` kullanıcı dosyasının gerçek noktalarıyla (2,82 mm / 175°) ve sentetik (eşit / %3 düz / %1 düz / %3 kanca / tek parça); `_snap_opposite` (0.2519 → 0.25, uzak / eşit sınır, sıra); `_tri_to_quad` (şeritte kısa kenar taban, dengeli üçgende ve köşe yamasında eski kural) — `geometry.py`'den AST ile ayıklanır |
 | t87 | Eğriden tutma (v0.42.0): `drag_segment` / `seg_closest_t`, Seç'te vurgulama ve çekme (doğru → eğri, uçlar ve köşedeki komşu yerinde, kutu başlamaz, Ctrl+Z), teğet birleşim korunur, Çizgi aracında sürükle / tık, yay parçası (`grp`), yüzeyde nokta / model köşesi / Ctrl / eğriden / tutamaç sürüklemesi, F9 kapalıyken düzlem; Alt+I, düzlem opaklığı 0, Görünüm penceresi |
 | t86 | Yüzeyde çiz (v0.41.0): topoloji / aday köşe-kenar / pick, F9 ve yakalama çubuğu, yüzey noktası ve teğet düzlem normali, model köşesi (mıknatıs), kenar ortası, kenar, Ctrl, F6 kapalı, yüzeyde çizgi (noktalar yüzeyde, zincir düzlemi teğet), model dışı, XY kilidi, daire düzlemi ve ikinci adım, F9 kapalı, imleç ızgarası |
 | t85 | Ad değişikliği uyumluluğu (v0.40.0): eski `minicad_*` sahne ayarlarının taşınması (yeni varsa korunur, iki kez çalışma), eski çekirdek klasörünün bulunması (uzantı ve scripts/ yolları) |
@@ -1761,6 +1777,10 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   düzlemde ve ölçü yazarken eski akış. Model kenarı yakalaması eğriye bağlama yapmaz (v0.41.0).
 - Eğri gövdesinden sürükleme yalnız basılı sürüklemede; tık her araçta eskisi gibi. Kalemde ve
   süren zincirde kapalı. Gizli ızgarada ızgara yakalaması çalışmaya devam eder (v0.42.0).
+- 3 kenarlı yamada taban yalnız şeritte (eğrilikle seçilen tabanda yan kenar oranı < 0.2)
+  değişir; dengeli üçgen ve kare→daire köşe yaması eskisi gibi (`occ_blend_ring_check` TRI
+  biçimi bunu bozunca yakalar). Düğüm hizalama geometriyi değiştirmez, yalnız 0.02'den yakın
+  sınırları eşitler (v0.43.0).
 
 ---
 
@@ -2015,6 +2035,14 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   Çizim düzlemi (virgül, pivot yazısı, menü; X X ile yönelimde eksen). Kes (Shift+K):
   görünümde çekilen çizgi ekranda kestiği taslak eğrilerini o noktada böler, kaydedilmiş
   eğrilere düğüm ekler. Yeni modüller `handles.py`, `draw_orient.py`, `draw_knife.py`; test t84.
+
+- **0.43.0:** Tampon köşesi (kullanıcı dosyası) yüzey sorunları: (1) "Kıvrık mikro parça"
+  bulgusu + "Noktaları birleştir" düzeltmesi (2,82 mm'de 175° dönen parça yüzeyi katlıyor,
+  mesh'i 63 bin üçgene çıkarıyordu). (2) 3 kenarlı yamada ince şeritte taban: eskiden en eğri
+  kenar taban oluyor, 2,5 cm'lik kenar 65 cm'lik kenarla eşleşiyordu; artık yan kenarları
+  dengeli yapan kenar. (3) Coons'ta karşılıklı kenarların çok yakın parça sınırları (0.25 /
+  0.2519) eşitlenir: OCC orada 0.1 mm'lik bir kıvrım açıyordu. Kullanıcı dosyasında üç yüzey
+  uyarısız, 601 / 593 / 232 üçgen. Test t88.
 
 - **0.42.0:** Eğriyi herhangi bir yerinden tutup çekerek şekillendirme (tutamaçlar kendiliğinden,
   uçlar yerinde, teğet birleşim korunur). Yüzeyde çiz açıkken nokta / tutamaç / eğri

@@ -358,3 +358,53 @@ def scan(segs, tol, near=None, names=None, same_curve=None):
                                     "end": (segs[i][0], e)}})
                 break
     return out
+
+
+# ---------------------------------------------------------------- v0.43.0: kıvrık mikro parça
+
+HOOK_RATIO = 0.06        # parça, komşu parçasının bu oranından kısaysa "mikro"
+HOOK_TURN = 90.0         # ... ve içinde bu kadar dereceden fazla dönüyorsa "kanca"
+HOOK_TINY_RATIO = 0.02   # bundan da kısaysa dönmese de bildirilir
+
+
+def turning(P, n=N_SAMP):
+    """Segment boyunca teğetin toplam dönüşü (derece)."""
+    S = samples(P) if n == N_SAMP else bez(P, np.linspace(0.0, 1.0, n))
+    D = np.diff(S, axis=0)
+    L = np.linalg.norm(D, axis=1)
+    D = D[L > 1e-15] / L[L > 1e-15][:, None]
+    if len(D) < 2:
+        return 0.0
+    c = np.clip(np.einsum("ij,ij->i", D[1:], D[:-1]), -1.0, 1.0)
+    return float(np.degrees(np.arccos(c)).sum())
+
+
+def hooks(splines, tol, names=None):
+    """Kıvrık mikro parçalar: bir spline'da komşu parçalarına göre çok kısa ve içinde keskin
+    dönen (kanca) parça. Çizimde iki nokta neredeyse üst üste konunca (ör. bir ucun 2-3 mm
+    yanına yapışma) otomatik / hizalı tutamaçlar bu kısa parçayı büker; sınırında bu parça
+    olan yüzey katlanır, mesh'i yüz binlerce üçgene bölünür (kullanıcı: tampon köşesi, 2,8 mm
+    ve 177°). splines: [[(ref, P)] (spline'daki sırayla)]. Düzeltme: iki noktayı birleştir."""
+    name = (lambda r: names(r)) if names else (lambda r: str(r))
+    out = []
+    for segs in splines:
+        segs = [(r, np.asarray(P, dtype=np.float64).reshape(4, 3)) for r, P in segs]
+        lens = [length(P) for _r, P in segs]
+        for i, (r, P) in enumerate(segs):
+            nb = [lens[j] for j in (i - 1, i + 1) if 0 <= j < len(segs)]
+            if not nb or lens[i] <= tol * 0.01:
+                continue                      # tek parça / sıfır boy (ZERO bulgusu)
+            ref_len = max(nb)
+            if lens[i] >= ref_len * HOOK_RATIO:
+                continue
+            turn = turning(P)
+            if turn < HOOK_TURN and lens[i] >= ref_len * HOOK_TINY_RATIO:
+                continue
+            out.append({"kind": "HOOK", "pts": [P[0], P[3]], "turn": turn, "len": lens[i],
+                        "msg": f"{name(r)}: {_fmt(lens[i])}'lik kısa parça"
+                               + (f", içinde {turn:.0f}° kıvrılıyor" if turn >= HOOK_TURN
+                                  else "") +
+                               ". İki nokta neredeyse üst üste: sınırında bu parça olan yüzey "
+                               "katlanır ve mesh'i çok ağırlaşır",
+                        "fix": {"op": "collapse", "ref": r}})
+    return out

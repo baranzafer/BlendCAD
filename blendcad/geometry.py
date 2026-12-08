@@ -273,6 +273,35 @@ def _bspline_from_side(side, pieces=None):
 
 PARAM_SPEED_RATIO = 1.25      # segment içi hız (en büyük / en küçük) bundan fazlaysa bölünür
 PARAM_JOINT_TOL = 0.15        # köşeler bu kadar (yay uzunluğu oranı) yakınsa köşe köşeye
+PARAM_KNOT_SNAP = 0.02        # karşı kenarın parça sınırına bu kadar yakın sınır oraya çekilir
+
+
+def _snap_opposite(pa, pb):
+    """v0.43.0: karşılıklı iki kenarın parça sınırlarını (düğümler) hizalar. Birbirine çok
+    yakın ama eşit olmayan sınırlar (ör. 0.25 / 0.2519) OCC'nin Coons yüzeyinde çok dar bir
+    düğüm aralığı açıyor, yüzey orada kısa bir kıvrımla kendi üzerine katlanıyordu (kullanıcı:
+    tampon köşesi, 4 kenarlı yüzeyde "katlanıyor" uyarısı). pb'nin sınırı pa'nınkine çekilir;
+    pb ters yönde ilerler (s ↔ 1 − s). Geometri değişmez, yalnızca parametre dağılımı."""
+    if len(pa) < 2 or len(pb) < 2:
+        return pb
+    ya = np.array([pc[1] for pc in pa[1:]])
+    xb = [1.0 - pc[1] for pc in pb[1:]]           # pb'nin iç sınırları, pa'nın yönünde
+    new = [pc[1] for pc in pb]                    # pb'nin parça başları (kendi yönünde)
+    for k, x in enumerate(xb):
+        y = float(ya[np.argmin(np.abs(ya - x))])
+        if not 0.0 < abs(y - x) <= PARAM_KNOT_SNAP:
+            continue
+        t = 1.0 - y
+        lo = new[k] if k >= 0 else 0.0            # önceki parçanın başı
+        hi = pb[k + 1][2]                         # bu sınırdan sonraki parçanın sonu
+        if lo + 1e-6 < t < hi - 1e-6:
+            new[k + 1] = t
+    out = []
+    for i, pc in enumerate(pb):
+        s0 = new[i]
+        s1 = new[i + 1] if i + 1 < len(pb) else pc[2]
+        out.append((pc[0], s0, s1, pc[3]))
+    return out
 
 
 def _bez_split(P, t):
@@ -385,6 +414,10 @@ def _side_params(sd):
         res[0] = (res[0][0], 0.0, res[0][2], res[0][3])
         res[-1] = (res[-1][0], res[-1][1], 1.0, res[-1][3])
         out.append(res)
+    if len(sd) == 4:
+        for a, b in ((0, 2), (1, 3)):
+            if raw[a] is not None and raw[b] is not None:
+                out[b] = _snap_opposite(out[a], out[b])
     return out
 
 
@@ -1395,6 +1428,10 @@ def _grid_sane(G, B):
     return True
 
 
+TRI_SLIVER = 0.2          # eğriliğe göre seçilen tabanda yan kenar oranı bunun altındaysa şerit sayılır
+TRI_BALANCE_TOL = 0.15     # şeritte: dengesi en iyiye bu kadar yakın kenarlar arasından eğrilikle seçilir
+
+
 def _tri_to_quad(sd):
     """3 kenarlı yamayı, bir köşesi noktaya inmiş 4 kenarlıya çevirir (Hermite-Coons için).
     Taban: en eğri kenar (eğrilik eşitse en uzun); karşısındaki köşe tepe olur. Taban ve iki
@@ -1412,7 +1449,22 @@ def _tri_to_quad(sd):
         ch = ch / L
         dev = float(np.max(np.linalg.norm((P - a) - np.outer((P - a) @ ch, ch), axis=1)))
         return dev + 1e-6 * L
+    def length(side):
+        P = np.array([_bez(_np(_cubic(_np(sg["p"]))), float(t)) for sg in side
+                      for t in np.linspace(0.0, 1.0, 17)])
+        return float(np.sum(np.linalg.norm(np.diff(P, axis=0), axis=1)))
+    # v0.43.0: iki yan kenar Coons'ta karşılıklı eşleşir. "En eğri kenar" kuralı ince uzun bir
+    # şeritte (kullanıcı: tampon köşesi) uzun eğriyi taban yapıyordu: 2,5 cm'lik kenar 65 cm'lik
+    # kenarla eşleşip yüzey katlanıyordu. Seçilen tabanda yan kenarlar çok dengesizse (şerit),
+    # yan kenarları en dengeli yapan kenarlardan en eğrisi taban olur; değilse eski kural kalır.
     k = int(np.argmax([score(x) for x in sd]))
+    L = [length(x) for x in sd]
+    bal = [min(L[(i + 1) % 3], L[(i + 2) % 3]) / max(L[(i + 1) % 3], L[(i + 2) % 3], 1e-300)
+           for i in range(3)]
+    best = max(bal)
+    if bal[k] < TRI_SLIVER and best > 2.0 * bal[k]:
+        cand = [i for i in range(3) if bal[i] >= best - TRI_BALANCE_TOL]
+        k = max(cand, key=lambda i: score(sd[i]))
     sd = sd[k:] + sd[:k]
     a0, b0 = ends(sd[0])
     a1, b1 = ends(sd[1])
