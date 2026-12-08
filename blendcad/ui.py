@@ -653,8 +653,9 @@ def draw_kernel_box(layout):
     st = kernel.install_state()
     box = layout.box()
     if st["running"]:
-        box.label(text="Kuruluyor...", icon="TIME")
-        box.label(text=st["last"])
+        t = int(kernel.elapsed())
+        box.label(text=f"Kuruluyor... {t // 60}:{t % 60:02d}", icon="TIME")
+        box.label(text=st["line"] or st["last"])
         return
     if kernel.kernel_available():
         row = box.row()
@@ -666,6 +667,8 @@ def draw_kernel_box(layout):
         box.label(text=kernel.last_error())
     if st["last"]:
         box.label(text=st["last"])
+    if st["error"] and not st["result"]:
+        box.label(text=st["error"][:120], icon="ERROR")
     if st["log_path"]:
         box.label(text=st["log_path"])
     box.operator(BLENDCAD_OT_install_kernel.bl_idname, icon="IMPORT")

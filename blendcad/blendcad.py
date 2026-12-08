@@ -598,6 +598,8 @@ def _setup_forms(rb):
     f.on_message = message
     rb.notify = lambda text: notify.CENTER.push(notify.level_of(text), text, _now())
     ribbon_actions.HOOKS["message"] = message
+    from . import kernel as _kernel
+    _kernel.NOTIFY[:] = [message]
     ribbon_actions.HOOKS["open_form"] = lambda fid, title, icon, spec, width: \
         rb.open_form(fid, title, icon, spec, width)
 

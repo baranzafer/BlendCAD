@@ -1,4 +1,4 @@
-# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.43.0)
+# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.43.1)
 
 > **Ad değişikliği (v0.27.0):** eklentinin görünen adı **BlendCAD** oldu. Paket kimliği
 > (`id = "blendcad"`), klasör adı, `blendcad.*` operatörleri ve `BLENDCAD_*` sınıfları
@@ -12,7 +12,7 @@ hangi dosyaya bakılacağını söyler.
 
 ## 0. Yeni sohbette nasıl başlanır
 
-Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/focused-fermi-mcfxgu`** dalı (v0.43.0; v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
+Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/focused-fermi-mcfxgu`** dalı (v0.43.1; v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
 - Eklenti `blendcad/` klasöründe, testler ve araçlar `devkit/` klasöründe.
 - **Ad (v0.40.0):** proje BlendCAD. Depo `baranzafer/mini-cad` → `baranzafer/blendcad`, paket /
   eklenti kimliği `mini_cad` → `blendcad`, operatörler `minicad.*` → `blendcad.*`, sınıflar
@@ -799,7 +799,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | Dosya | Satır | Görev |
 |---|---:|---|
 | `__init__.py` | 37 | Kayıt sırası: recorder → kernel → core → constraints → links → ui → panels → pick → draw → split → wire → bool_overlay |
-| `kernel.py` | 150 | OCP kurulumu / yükleme; eski adla (mini_cad) indirilmiş çekirdek klasörü yeni klasör yokken kullanılır (`_old_site_dir`) |
+| `kernel.py` | 233 | OCP kurulumu / yükleme (v0.43.1: canlı pip satırı, süre, hata satırı, bitince bildirim `NOTIFY`, `open_log`); eski adla (mini_cad) indirilmiş çekirdek klasörü yeni klasör yokken kullanılır (`_old_site_dir`) |
 | `compat.py` | 50 | v0.40.0: eski (Mini CAD) .blend dosyalarında `minicad_*` sahne ayarlarını `blendcad_*`'a taşır (load_post) |
 | `engine.py` | 399 | bpy'siz OCC motoru (komut işleyici, önbellekler) |
 | `engine_host.py` | 52 | Alt süreç girişi; paketi sahte `blendcad_engine` paketi olarak yükler |
@@ -854,7 +854,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `ribbon_icons.py` | 435 | 3B / delik / vida / araç / düzlem / seçenek simgeleri |
 | `ribbon_actions.py` | 420 | Şerit düğmeleri → BlendCAD işlevleri: çizim araçları, operatörler, açılır panel pencereleri, aç / kapa, düğme durumu |
 | `ribbon_forms.py` | 846 | Araç pencereleri toolkit'i (bpy'siz): UI kurucusu, FormHost (olaylar, yazma, sürükleme, açılır liste, çizim) |
-| `ribbon_formspecs.py` | 604 | Araç pencerelerinin içerikleri (eski N paneli içeriği yeni tasarımla) |
+| `ribbon_formspecs.py` | 1415 | Araç pencerelerinin içerikleri (eski N paneli içeriği yeni tasarımla) |
 | `ribbon_ctx.py` | 625 | Bağlam: boşta üzerine gelme (eğri / yüzey), vurgu çizimi, sağ tık menülerinin içeriği ve eylemleri, çizim / kenar seçimi kancaları |
 | `ribbon_menu.py` | 139 | Sağ tık mini menüsü (bpy'siz) |
 | `notify.py` | 251 | Bildirim merkezi (bpy'siz): önem grupları, 45 sn, çarpı, süren durum eşitleme, düğmeli sorular, süren hesap satırı |
@@ -1681,6 +1681,7 @@ Betiğin yaptıkları:
 | tools/bpy_health_check.py | GERÇEK Blender + OCC: fillet çok büyük → en büyük ölçü önerisi → uygulanır; büyük fillet uyarısı; çakışık yüzlü boolean → aracı kaydır; etkisiz boolean; yakın uç, kenar ortası uç, sıfır boy nokta düzeltmeleri; açık kabuk işaretleri; isteğe bağlı Öneriler PNG'si |
 | t79 | Delik hesapları: Pappus hacmi (düz, kör uçlu, düz dip, havşa başlı, havşalı), profil yüzeyin üstünden başlar, geçersiz değerler, ISO tabloları, birim ölçeği, açıklama |
 | tools/bpy_hole_check.py | GERÇEK Blender + OCC: her delik türünde çıkan hacim = analitik; iki delik; yatay delik; ağza pah; hatalı havşa; ön ayarlar (M8); yakalama adayları; yanı delen delik → içeri kaydır; hatalı delik önerisi; isteğe bağlı Delik penceresi PNG'si |
+| t89 | Çekirdeği kur (v0.43.1): sahte pip ile `_run` (canlı satır, hata satırı), `_worker` (ilk paket olmazsa ikincisi, günlük), `_announce` (yüklendi / yeniden başlat / başarısız, bir kez), şerit penceresi `_kernel_install` (sürerken süre + pip satırı + pasif düğme; sonra sonuç, hata, Yeniden dene, Günlüğü aç) |
 | t88 | Tampon köşesi (v0.43.0): `loopfix.hooks` kullanıcı dosyasının gerçek noktalarıyla (2,82 mm / 175°) ve sentetik (eşit / %3 düz / %1 düz / %3 kanca / tek parça); `_snap_opposite` (0.2519 → 0.25, uzak / eşit sınır, sıra); `_tri_to_quad` (şeritte kısa kenar taban, dengeli üçgende ve köşe yamasında eski kural) — `geometry.py`'den AST ile ayıklanır |
 | t87 | Eğriden tutma (v0.42.0): `drag_segment` / `seg_closest_t`, Seç'te vurgulama ve çekme (doğru → eğri, uçlar ve köşedeki komşu yerinde, kutu başlamaz, Ctrl+Z), teğet birleşim korunur, Çizgi aracında sürükle / tık, yay parçası (`grp`), yüzeyde nokta / model köşesi / Ctrl / eğriden / tutamaç sürüklemesi, F9 kapalıyken düzlem; Alt+I, düzlem opaklığı 0, Görünüm penceresi |
 | t86 | Yüzeyde çiz (v0.41.0): topoloji / aday köşe-kenar / pick, F9 ve yakalama çubuğu, yüzey noktası ve teğet düzlem normali, model köşesi (mıknatıs), kenar ortası, kenar, Ctrl, F6 kapalı, yüzeyde çizgi (noktalar yüzeyde, zincir düzlemi teğet), model dışı, XY kilidi, daire düzlemi ve ikinci adım, F9 kapalı, imleç ızgarası |
@@ -1781,6 +1782,8 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   değişir; dengeli üçgen ve kare→daire köşe yaması eskisi gibi (`occ_blend_ring_check` TRI
   biçimi bunu bozunca yakalar). Düğüm hizalama geometriyi değiştirmez, yalnız 0.02'den yakın
   sınırları eşitler (v0.43.0).
+- Çekirdek kurulumu arka planda sürer, Blender donmaz; şerit penceresi her çizimde durumu
+  okur. Kurulum bitince bildirim ana iş parçacığında (zamanlayıcı) bir kez gider (v0.43.1).
 
 ---
 
@@ -2035,6 +2038,12 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   Çizim düzlemi (virgül, pivot yazısı, menü; X X ile yönelimde eksen). Kes (Shift+K):
   görünümde çekilen çizgi ekranda kestiği taslak eğrilerini o noktada böler, kaydedilmiş
   eğrilere düğüm ekler. Yeni modüller `handles.py`, `draw_orient.py`, `draw_knife.py`; test t84.
+
+- **0.43.1:** "Çekirdeği kur" geri bildirimi (kullanıcı: "kur diyorum ama hiçbir şey olmuyor"):
+  kurulum arka planda başlıyordu ama şeritteki Çekirdek penceresi ilerlemeyi / sonucu / hatayı
+  göstermiyordu, düğme aynen kalıyordu. Şimdi: "Kuruluyor… m:ss" + pip'in son satırı (indirme,
+  boyut), sürerken düğme pasif; bitince bildirim (yüklendi / Blender'ı yeniden başlat /
+  başarısız + hata satırı), "Yeniden dene", "Günlüğü aç". Test t89.
 
 - **0.43.0:** Tampon köşesi (kullanıcı dosyası) yüzey sorunları: (1) "Kıvrık mikro parça"
   bulgusu + "Noktaları birleştir" düzeltmesi (2,82 mm'de 175° dönen parça yüzeyi katlıyor,

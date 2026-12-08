@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 
 import bpy
 
@@ -19,7 +20,9 @@ OLD_SITE_NAMES = ("site-packages",)
 REQUIRED_MODULES = ("gp", "TopAbs", "TopoDS", "TopExp", "TopLoc", "TColgp", "Geom", "GeomAbs",
                     "BRep", "BRepBuilderAPI", "BRepOffsetAPI", "BRepMesh")
 
-_state = {"running": False, "last": "", "log_path": ""}
+_state = {"running": False, "last": "", "log_path": "", "line": "", "t0": 0.0, "result": None,
+          "error": "", "announced": True}
+NOTIFY = []   # v0.43.1: fn(metin) — kurulum bitince ana iş parçacığında çağrılır (şerit bildirimi)
 _occ = {"ok": None, "error": ""}
 
 
@@ -107,15 +110,29 @@ def install_state():
 
 
 def _run(cmd, log):
+    """Komutu çalıştırır; çıktının son satırı canlı olarak _state["line"]'a yazılır (v0.43.1:
+    kurulum penceresi pip'in ne yaptığını gösterir: indirme, boyut, kurulum)."""
     flags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
     log.append("> " + " ".join(cmd))
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, creationflags=flags)
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                             encoding="utf-8", errors="replace", creationflags=flags)
     except Exception as e:
         log.append(f"ÇALIŞTIRILAMADI: {e}")
+        _state["error"] = f"Çalıştırılamadı: {e}"
         return -1
-    log.append(p.stdout[-6000:])
-    log.append(p.stderr[-6000:])
+    out = []
+    for ln in p.stdout:
+        ln = ln.rstrip()
+        if ln:
+            out.append(ln)
+            _state["line"] = ln[-140:]
+    p.wait()
+    text = "\n".join(out)
+    log.append(text[-12000:])
+    if p.returncode != 0:
+        errs = [x for x in out if "ERROR" in x or "error:" in x.lower()]
+        _state["error"] = (errs[-1] if errs else (out[-1] if out else f"çıkış kodu {p.returncode}"))[-200:]
     return p.returncode
 
 
@@ -137,11 +154,14 @@ def _worker(target):
                 ok = True
                 log.append(f"KURULDU: {pkg}")
                 break
-        _state["last"] = "Kurulum tamamlandı. Blender'ı yeniden başlat." if ok else \
-            "Kurulum başarısız. Günlük dosyasını Claude'a gönder."
+        _state["result"] = ok
+        _state["last"] = "Kurulum tamamlandı." if ok else \
+            "Kurulum başarısız. Günlüğü aç ve Claude'a gönder."
     except Exception as e:
         log.append(f"BEKLENMEYEN HATA: {e}")
         _state["last"] = f"Hata: {e}"
+        _state["error"] = str(e)
+        _state["result"] = False
     finally:
         try:
             path = os.path.join(os.path.dirname(target), "blendcad_install_log.txt")
@@ -151,10 +171,49 @@ def _worker(target):
         except Exception:
             pass
         _occ["ok"] = None
+        _state["line"] = ""
+        _state["announced"] = False
         _state["running"] = False
 
 
+def _announce():
+    """Ana iş parçacığında: kurulum bittiyse çekirdeği yüklemeyi dener ve sonucu bildirir."""
+    if _state["running"] or _state["announced"]:
+        return
+    _state["announced"] = True
+    if _state["result"]:
+        if kernel_available(force=True):
+            _state["last"] = "Çekirdek kuruldu ve yüklendi: hazır."
+        else:
+            _state["last"] = ("Çekirdek kuruldu. Yüklemek için Blender'ı yeniden başlat "
+                              f"({_occ['error'][:80]}).")
+    msg = "BlendCAD: " + _state["last"] + (f" — {_state['error']}" if _state["error"]
+                                           and not _state["result"] else "")
+    for fn in NOTIFY:
+        try:
+            fn(msg)
+        except Exception:
+            pass
+
+
+def elapsed():
+    return time.time() - _state["t0"] if _state["t0"] else 0.0
+
+
+def open_log():
+    """Kurulum günlüğünü sistemin metin düzenleyicisinde açar."""
+    path = _state.get("log_path")
+    if path and os.path.isfile(path):
+        try:
+            bpy.ops.wm.path_open(filepath=path)
+            return True
+        except Exception:
+            pass
+    return False
+
+
 def _redraw_tick():
+    _announce()
     try:
         for win in bpy.context.window_manager.windows:
             for area in win.screen.areas:
@@ -168,7 +227,7 @@ def start_install():
     if _state["running"]:
         return
     target = site_dir(create=True)
-    _state["running"] = True
-    _state["last"] = "Başlatılıyor..."
+    _state.update(running=True, last="Başlatılıyor...", line="", t0=time.time(), result=None,
+                  error="", announced=True)
     threading.Thread(target=_worker, args=(target,), daemon=True).start()
     bpy.app.timers.register(_redraw_tick, first_interval=0.5)

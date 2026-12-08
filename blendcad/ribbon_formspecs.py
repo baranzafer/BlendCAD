@@ -21,11 +21,38 @@ def _target(ctx):
     return ra._target(ctx)
 
 
+def _kernel_install(ui):
+    """v0.43.1: kurulum düğmesi + canlı durum (kullanıcı: "Çekirdeği kur diyorum ama hiçbir şey
+    olmuyor" — kurulum arka planda başlıyordu ama pencere ilerlemeyi / sonucu göstermiyordu)."""
+    from . import kernel as kmod
+    st = kmod.install_state()
+    if st["running"]:
+        t = int(kmod.elapsed())
+        ui.label(f"Kuruluyor… {t // 60}:{t % 60:02d}  (indirme ~50 MB, birkaç dakika sürebilir; "
+                 "Blender kullanılabilir)", "warn", icon="TIME")
+        ui.label(st["line"] or st["last"], "dim")
+        ui.button("Kuruluyor…", lambda: None, icon="KERNEL", enabled=False)
+        return
+    if st["last"]:
+        ui.label(st["last"], "ok" if st["result"] else "err")
+    if st["error"] and not st["result"]:
+        ui.label(st["error"], "err")
+    ui.button("Çekirdeği kur" if st["result"] is None else "Yeniden dene", _start_install,
+              icon="KERNEL", primary=True)
+    if st["log_path"]:
+        ui.button("Günlüğü aç", lambda: kmod.open_log() or ra._msg(st["log_path"]),
+                  icon="INFO", tip=st["log_path"])
+
+
+def _start_install():
+    if ra.call("blendcad.install_kernel") is None:
+        ra._msg("Çekirdek kuruluyor: ilerleme Araçlar → Çekirdek penceresinde")
+
+
 def _need_body(ui, ctx, kernel=True):
     if kernel and not ra._kernel_ready():
         ui.label("Hesap çekirdeği (OpenCASCADE) kurulu değil.", "warn")
-        ui.button("Çekirdeği kur", lambda: ra.call("blendcad.install_kernel"), icon="KERNEL",
-                  primary=True)
+        _kernel_install(ui)
         return None
     t = _target(ctx)
     if t is None:
@@ -584,12 +611,11 @@ def kernel(ui, ctx):
                  "gerekli (bir kez indirilir).", "warn")
         try:
             err = kmod.last_error()
-            if err:
-                ui.label(err[:160], "err")
+            if err and not kmod.install_state()["running"]:
+                ui.label(err[:160], "dim")
         except Exception:
             pass
-        ui.button("Çekirdeği kur", lambda: ra.call("blendcad.install_kernel"), icon="KERNEL",
-                  primary=True)
+        _kernel_install(ui)
     ui.button("Yeniden denetle", lambda: ra.call("blendcad.check_kernel"), icon="REBUILD")
     try:
         from . import core
