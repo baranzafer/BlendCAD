@@ -20,7 +20,7 @@ SRC = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "/home/claude/blendc
 pkg = tempfile.mkdtemp()
 os.makedirs(os.path.join(pkg, "mc"))
 open(os.path.join(pkg, "mc", "__init__.py"), "w").close()
-for f in ("geometry.py", "errors.py"):
+for f in ("geometry.py", "errors.py", "quadpatch.py"):
     os.symlink(os.path.join(SRC, f), os.path.join(pkg, "mc", f))
 sys.path.insert(0, pkg)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

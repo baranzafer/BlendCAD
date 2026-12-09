@@ -37,6 +37,7 @@ from OCP.TopoDS import TopoDS, TopoDS_Compound
 from OCP.gp import gp_Ax2, gp_Dir, gp_Pln, gp_Pnt, gp_Trsf
 
 from .errors import CadError
+from . import quadpatch
 
 
 # ================================================================ uyumluluk
@@ -204,6 +205,22 @@ BLEND_SEEDED = {"TANGENT"}
 # örnekleme (tam, önizleme). 25'te ağırlık 2'de uydurma kenar yakınındaki türevi kaçırıyordu
 # (kenar ortasında 6°); 33'te ≤ 0.5° (41: ≤ 0.2° ama süre 2 katı)
 HERMITE_GRID = {False: 33, True: 17}
+# v0.48.0: Otomatik'te 4 kenarlı olmayan eğri döngüler dörtgen alt yamalara bölünür (Alias gibi)
+QUAD_AUTO = True
+# alt yamanın ızgarası (tam, önizleme); örnekler kenarlara doğru sıklaşır (_hermite grid=)
+QUAD_GRID = {False: 33, True: 17}
+# kenara sıklaştırma payı (0: eşit aralık, 1: kosinüs; 1 kenarda üst üste örnek verip katlıyor)
+QUAD_CLUSTER = 0.3
+# serbest (komşusuz) dış kenarlarda alt yamalar sınır eğrilerinden türetilen teğet düzlemine
+# bağlanır (False: doğrusal Coons çapraz türevi, kenar ortasında kol yönüyle çelişebilir)
+QUAD_FREE_PLANES = True
+# 3 kenarlı döngüde en kısa kenar ikinci kısanın bu oranından kısaysa (şerit) bölünmez
+QUAD_SLIVER = 0.25
+# 3 kenarlı döngüde bir iç açı bundan küçükse (sivri köşe: koni / köşe yaması) bölünmez
+QUAD_TRI_APEX = 65.0
+# merkezde iki kol arasındaki en küçük açı bundan darsa bölme kötü sayılır (içbükey / dallı
+# döngü: L, Y biçimleri); Otomatik eski yönteme döner ve ipucu yazar
+QUAD_MIN_ANGLE = 25.0
 
 
 def _blend_order(blend):
@@ -504,6 +521,93 @@ def face_folded(face, n=13):
     return False
 
 
+def _sub_faces(shape):
+    out = []
+    exp = TopExp_Explorer(shape, TopAbs_FACE)
+    while exp.More():
+        out.append(_FACE_CAST(exp.Current()))
+        exp.Next()
+    return out
+
+
+_NEAR_CACHE = {}
+
+
+def _near_entry(f):
+    """Alt yüzün (yüzey, izdüşürücü, uv sınırları) önbelleği."""
+    hk = hash(f)
+    ent = _NEAR_CACHE.get(hk)
+    if ent is None or not ent[0].IsSame(f):
+        surf = _static(BRep_Tool, "Surface")(f)
+        bounds = _static(_BRepToolsUV, "UVBounds")(f) if _BRepToolsUV is not None else None
+        box = None
+        try:
+            from OCP.Bnd import Bnd_Box
+            from OCP.BRepBndLib import BRepBndLib
+            bb = Bnd_Box()
+            _static(BRepBndLib, "Add")(f, bb)
+            x0, y0, z0, x1, y1, z1 = bb.Get()
+            box = (np.array([x0, y0, z0]), np.array([x1, y1, z1]))
+        except Exception:
+            box = None
+        ent = (f, surf, _SA_Surface(surf), bounds, box)
+        if len(_NEAR_CACHE) > 512:
+            _NEAR_CACHE.clear()
+        _NEAR_CACHE[hk] = ent
+    return ent
+
+
+def _face_near(shape, p):
+    """Yüz ya da birleşik yamada p'ye en yakın alt yüz | None (v0.48.0)."""
+    if shape.ShapeType() == TopAbs_FACE:
+        return _FACE_CAST(shape)
+    best, bd = None, np.inf
+    p = np.asarray(p, dtype=np.float64)
+    ents = []
+    for f in _sub_faces(shape):
+        try:
+            ent = _near_entry(f)
+        except Exception:
+            continue
+        box = ent[4]
+        # kutuya uzaklık: yalnız en yakın kutulardaki alt yüzlere izdüşür (pahalı)
+        gap = 0.0 if box is None else float(np.linalg.norm(
+            np.maximum(np.maximum(box[0] - p, p - box[1]), 0.0)))
+        ents.append((gap, ent))
+    if not ents:
+        return None
+    g0 = min(e[0] for e in ents)
+    span = max((float(np.linalg.norm(e[1][4][1] - e[1][4][0])) for e in ents
+                if e[1][4] is not None), default=1.0)
+    for gap, ent in ents:
+        if gap > g0 + 1e-3 * span:
+            continue
+        f = ent[0]
+        try:
+            _f, surf, sa, bounds, _box = ent
+            uv = sa.ValueOfUV(_pnt(p), 1e-7)
+            q = surf.Value(uv.X(), uv.Y())
+            d = float(np.linalg.norm(np.array([q.X(), q.Y(), q.Z()]) - np.asarray(p)))
+            # kırpılmış alt yüzün dışındaki uzantı: yüzün sınır kutusuyla ayıkla
+            if bounds is not None:
+                u0, u1, v0, v1 = bounds
+                du = max(u0 - uv.X(), uv.X() - u1, 0.0) / max(u1 - u0, 1e-12)
+                dv = max(v0 - uv.Y(), uv.Y() - v1, 0.0) / max(v1 - v0, 1e-12)
+                d += (du + dv) * 1e3
+        except Exception:
+            continue
+        if d < bd:
+            best, bd = f, d
+    return best
+
+
+def shape_folded(shape):
+    """face_folded, birleşik yamada her alt yüz için."""
+    if shape.ShapeType() == TopAbs_FACE:
+        return face_folded(shape)
+    return any(face_folded(f) for f in _sub_faces(shape))
+
+
 def face_usable(face):
     """Yüz geçerli mi ve üçgenlenebiliyor mu? (görünmeyen yüz kalmasın)"""
     try:
@@ -514,6 +618,12 @@ def face_usable(face):
         return tri is not None and tri.NbTriangles() > 0
     except Exception:
         return False
+
+
+def _preview_keyed(method, sides):
+    """Önizlemede farklı (kaba) kurulan yamalar: önbellek anahtarında önizleme bayrağı.
+    v0.48.0: Otomatik'te 4 kenarlı olmayan yama dörtgen alt yamalara bölünür (seyrek ızgara)."""
+    return method in ("FILL", "NSIDED", "QUAD") or (method == "AUTO" and len(sides) != 4)
 
 
 class Builder:
@@ -575,13 +685,13 @@ class Builder:
 
     def face(self, chain, sides, method, preview, blend="SHARP", holes=None, weight=1.0):
         ekeys = [_ekey(s["p"]) for s in chain]
-        key = (tuple(ekeys), method, preview if method in ("FILL", "NSIDED") else False)
+        key = (tuple(ekeys), method, preview if _preview_keyed(method, sides) else False)
         weight = float(weight) if blend in BLEND_SEEDED and \
-            method in ("AUTO", "FILL", "NSIDED") and weight else 1.0
+            method in ("AUTO", "FILL", "NSIDED", "QUAD") and weight else 1.0
         if holes:
             return self._holed(chain, holes, ekeys, key)
         nbrs = []                    # [(segment, (komşu yüz, anahtarı))] — kaynaşma kısıtları
-        if blend in BLEND_LABELS and method in ("AUTO", "FILL", "NSIDED") and \
+        if blend in BLEND_LABELS and method in ("AUTO", "FILL", "NSIDED", "QUAD") and \
                 _blend_order(blend) is not None:
             seen = set()
             for s, k in zip(chain, ekeys):
@@ -608,7 +718,7 @@ class Builder:
             self._own(ekeys, hit, key)
             return hit
         res = self._make(chain, sides, method, preview, nbrs, blend, weight)
-        if not preview and face_folded(res[0]):
+        if not preview and shape_folded(res[0]):
             res = (res[0], res[1] + " · UYARI: yüzey kendi üzerine katlanıyor (karşılıklı kenar "
                                     "parçaları birbirine uymuyor olabilir)")
         self.faces[key] = res
@@ -621,6 +731,7 @@ class Builder:
         res = None
         tried = []
         blend_note = ""
+        quad_note = ""
         if method in ("AUTO", "PLANE"):
             res = self._planar(chain, wire)
             if res is not None and not face_usable(res[0]):
@@ -628,6 +739,19 @@ class Builder:
                 res = None
             if res is None and method == "PLANE":
                 raise CadError("Döngü düzlemsel değil")
+        if res is None and (method == "QUAD" or (method == "AUTO" and len(sides) != 4
+                                                 and QUAD_AUTO)):
+            # v0.48.0: Alias gibi: N kenarlı döngü N tane 4 kenarlı alt yamaya bölünür
+            # (kenar ortaları + merkez), alt yamalar kollar boyunca G1
+            try:
+                res = self._quads(chain, sides, preview, nbrs, blend, weight, method)
+            except CadError as e:
+                if method == "QUAD":
+                    raise
+                if "tek dörtgen" not in str(e):
+                    msg = str(e)
+                    quad_note = " · " + msg[:1].lower() + msg[1:] + "; araya eğri çizip döngüyü böl"
+                res = None
         if res is None and method == "NSIDED":
             # v0.47.0: N-kenarlı yama: serbest kenarlar sınır eğrilerinin teğet düzlemine G1.
             # Otomatik'te kullanılmaz: düzensiz tellerde (tampon köşesi) yüzeyi kıvrımlı
@@ -689,12 +813,14 @@ class Builder:
                 res = (res[0], res[1] + f" ({'/'.join(tried)} geçersizdi)")
         if blend_note:
             res = (res[0], res[1] + blend_note)
+        if quad_note:
+            res = (res[0], res[1] + quad_note)
         return res
 
     def _sharp(self, chain, sides, method, preview):
         """Yamanın keskin (kaynaşmasız) hâli; kayıt yapmaz (teğet şeridi için)."""
         key = (tuple(_ekey(s["p"]) for s in chain), method,
-               preview if method in ("FILL", "NSIDED") else False)
+               preview if _preview_keyed(method, sides) else False)
         hit = self._get("faces", key)
         if hit is None:
             hit = self._make(chain, sides, method, preview)
@@ -903,8 +1029,8 @@ class Builder:
                 f = sup.get(id(s))
                 es = None
                 if f is not None and order is not None:
-                    f = _FACE_CAST(f)
-                    es = self._support_edge(f, e, s["p"])
+                    f = _face_near(f, _bez(_np(_cubic(_np(s["p"]))), 0.5))
+                    es = self._support_edge(f, e, s["p"]) if f is not None else None
                 if es is not None:
                     filler.Add(es, f, order, True)
                     n_cons += 1
@@ -941,7 +1067,7 @@ class Builder:
                 if f is None:
                     continue
                 try:
-                    nv = _face_normal(_FACE_CAST(f), _bez(_np(_cubic(_np(sg["p"]))), t))
+                    nv = _face_normal(f, _bez(_np(_cubic(_np(sg["p"]))), t))
                 except Exception:
                     nv = None
                 if nv is not None:
@@ -984,6 +1110,156 @@ class Builder:
             label += f" · {len(cons) - n_free} kenarda {BLEND_LABELS[blend]}"
         return face, label
 
+    # ------------------------------------------------------------ dörtgen yamalar (v0.48.0)
+
+    def _quads(self, chain, sides, preview, nbrs=(), blend="SHARP", weight=1.0, method="AUTO"):
+        """N kenarlı döngüyü N tane 4 kenarlı alt yamaya böler (quadpatch.decompose) ve her
+        birini Hermite sınır yüzeyiyle kurar. Alt yamalar kollar boyunca ortak normal
+        fonksiyonuyla G1; dış kenarlarda komşu varsa (Teğet) komşunun teğet düzlemi, yoksa
+        sınır eğrilerinden türetilen düzlem (QUAD_FREE_PLANES). (birleşik yama, etiket)"""
+        if None in (_PointsToBSplineSurface, _Pnt2Array, _GeomAbs_C2, _SA_Surface, _SLProps):
+            raise CadError("Bu OCP sürümünde dörtgen yama desteği yok")
+        n = len(sides)
+        if n < 3:
+            raise CadError("Dörtgen yamalar için en az 3 kenar gerekli")
+        tangent = blend in BLEND_LABELS
+        cons = {_ekey(s["p"]): own for s, own in (nbrs or ())} if tangent else {}
+
+        def nbr_planes(sg):
+            k = _ekey(sg["p"])
+            if k not in cons:
+                return None
+            pl = self._side_plane(sg)
+            return pl or [cons[k][0]]
+
+        def corner_fn(sd, i):
+            for sg, t in ((sd[i][0], 2e-3), (sd[i - 1][-1], 1.0 - 2e-3)):
+                pl = nbr_planes(sg)
+                if not pl:
+                    continue
+                p = _bez(_np(_cubic(_np(sg["p"]))), t)
+                ns = [_face_normal(f, p) for f in pl]
+                ns = [v / np.linalg.norm(v) for v in ns if v is not None and
+                      np.linalg.norm(v) > 1e-12]
+                if len(ns) == 2 and float(np.dot(ns[0], ns[1])) < 0:
+                    ns[1] = -ns[1]
+                if ns:
+                    return sum(ns)
+            return None
+        try:
+            got = nsided_normals(sides, corner_fn if cons else None)
+        except Exception as e:
+            raise CadError(f"Dörtgen yamalar: kenar normalleri hesaplanamadı ({e})")
+        if got is None:
+            raise CadError("Dörtgen yamalar: kenar normalleri bulunamadı (noktaya inen ya da "
+                           "düz köşeli kenar)")
+        sd, Cs, normal = got
+        if n == 3 and method != "QUAD":
+            L = sorted(c.length for c in Cs)
+            if L[0] < QUAD_SLIVER * L[1]:
+                # ince 3 kenarlı şerit (bir kenarı çok kısa): bir köşesi noktaya inmiş tek
+                # dörtgen (Hermite) daha doğal; merkezli bölme şeritte uzun ince yamalar verir
+                raise CadError("İnce 3 kenarlı şerit: tek dörtgen yama daha uygun")
+            inner = []
+            for i in range(3):
+                a, b = Cs[i - 1].deriv(1.0), Cs[i].deriv(0.0)
+                c = float(np.dot(a, b) / max(np.linalg.norm(a) * np.linalg.norm(b), 1e-300))
+                inner.append(180.0 - math.degrees(math.acos(min(1.0, max(-1.0, c)))))
+            if min(inner) < QUAD_TRI_APEX:
+                # sivri köşeli üçgen (koni, köşe yaması): o köşesi noktaya inmiş tek dörtgen
+                # yüzeyi tam (kare köşesinden yaya giden doğrular); merkezli bölme şişirir
+                raise CadError("Sivri köşeli 3 kenarlı yama: tek dörtgen yama daha uygun")
+        seg_side = {}
+        for i, side in enumerate(sd):
+            for sg in side:
+                seg_side[_ekey(sg["p"])] = (i, sg)
+
+        def mid_normal(i, p):
+            for sg in sd[i]:
+                pl = nbr_planes(sg)
+                if not pl:
+                    continue
+                P = _np(_cubic(_np(sg["p"])))
+                S = np.array([_bez(P, t) for t in np.linspace(0.0, 1.0, 33)])
+                if float(np.min(np.linalg.norm(S - p, axis=1))) > \
+                        2.0 * float(np.linalg.norm(S[1] - S[0])) + 1e-9:
+                    continue
+                ns = [_face_normal(f, p) for f in pl]
+                ns = [v / np.linalg.norm(v) for v in ns if v is not None and
+                      np.linalg.norm(v) > 1e-12]
+                if len(ns) == 2 and float(np.dot(ns[0], ns[1])) < 0:
+                    ns[1] = -ns[1]
+                if ns:
+                    v = sum(ns)
+                    ref = normal(i, 0.5)
+                    return v if float(np.dot(v, ref)) >= 0 else -v
+            return None
+        try:
+            dec = quadpatch.decompose(sd, normal, mid_normal if cons else None)
+        except Exception as e:
+            raise CadError(f"Dörtgen yamalara bölünemedi: {e}")
+        if dec["quality"] < QUAD_MIN_ANGLE and method != "QUAD":
+            raise CadError(f"Dörtgen yamalara iyi bölünmüyor (merkezde {dec['quality']:.0f}° "
+                           f"dar açı; döngü içbükey / dallı)")
+        # alt yama kenar segmentlerinin teğet düzlemi
+        fn = {}
+        for sp, sg in zip(dec["spokes"], dec["spoke_segs"]):
+            f = sp.normal_at
+            fn[_ekey(sg["p"])] = [f]
+            fn[_ekey(list(reversed(sg["p"])))] = [f]
+        for i, (a, b) in enumerate(dec["halves"]):
+            for sg in a + b:
+                k = _ekey(sg["p"])
+                if k in fn:
+                    continue
+                orig = seg_side.get(k)
+                pl = nbr_planes(orig[1]) if orig is not None else None
+                if pl is None and orig is None:
+                    # bölünmüş segment: asıl segmentin komşusu
+                    for osg in sd[i]:
+                        if _ekey(osg["p"]) not in {_ekey(x["p"]) for x in a + b}:
+                            pl = nbr_planes(osg)
+                            break
+                if pl:
+                    fn[k] = pl
+                elif QUAD_FREE_PLANES:
+                    fn[k] = [lambda q, i=i, side=sd[i]: normal(i, quadpatch._arc_frac(side, q))]
+
+        def plane_fn(sg):
+            return fn.get(_ekey(sg["p"]))
+        faces = []
+        grid = QUAD_GRID[bool(preview)]
+        for qi, quad in enumerate(dec["quads"]):
+            qchain = [sg for side in quad for sg in side]
+            wire = self._wire(qchain)
+            try:
+                r = self._hermite(qchain, quad, wire, preview, weight, tangent=True,
+                                  plane_fn=plane_fn, grid=grid)
+            except CadError:
+                r = None
+            if r is None:
+                try:
+                    r = self._coons(quad, wire)
+                except CadError:
+                    r = None
+            if r is None or not face_usable(r[0]):
+                raise CadError(f"Dörtgen alt yama {qi + 1}/{n} kurulamadı")
+            if face_folded(r[0]):
+                raise CadError(f"Dörtgen alt yama {qi + 1}/{n} katlanıyor")
+            faces.append(r[0])
+        bb = BRep_Builder()
+        comp = TopoDS_Compound()
+        bb.MakeCompound(comp)
+        for f in faces:
+            bb.Add(comp, f)
+        label = f"Dörtgen yamalar ({n}×4)"
+        n_tan = sum(1 for side in sd if any(nbr_planes(sg) for sg in side))
+        if n_tan:
+            label += f" · {n_tan} kenarda {BLEND_LABELS[blend]}"
+        if abs(weight - 1.0) > 1e-9:
+            label += f" · teğet ağırlığı {weight:.2f}"
+        return comp, label
+
     # ------------------------------------------------------------ Hermite-Coons (v0.24.0)
 
     def _side_plane(self, seg):
@@ -1004,7 +1280,8 @@ class Builder:
             return [own[0]]
         return None
 
-    def _hermite(self, chain, sides, wire, preview, weight=1.0, tangent=True):
+    def _hermite(self, chain, sides, wire, preview, weight=1.0, tangent=True, plane_fn=None,
+                 grid=None):
         """4 kenarlı yamanın teğet ağırlıklı (bikübik Hermite) Coons sınır yüzeyi.
 
         Sınır eğrileri aynen geçilir. Her kenarda yüzeyin kenardan ayrılış türevi
@@ -1043,7 +1320,8 @@ class Builder:
         params = _side_params(sd)
         cs = [curve(side, pcs) for side, pcs in zip(sd, params)]
         Cg = B.mean(axis=0)                     # yamanın ağırlık merkezi (içeri yönü)
-        planes = [[self._side_plane(sg) if tangent else None for sg in side] for side in sd]
+        pf = plane_fn if plane_fn is not None else self._side_plane
+        planes = [[pf(sg) if tangent else None for sg in side] for side in sd]
 
         # c0(u)=S(u,0): kenar 0; d1(v)=S(1,v): kenar 1; c1(u)=S(u,1): kenar 2 ters;
         # d0(v)=S(0,v): kenar 3 ters
@@ -1100,7 +1378,7 @@ class Builder:
                 ns = []
                 for f in faces:
                     try:
-                        nv = _face_normal(f, pn)
+                        nv = f(pn) if callable(f) else _face_normal(f, pn)
                     except Exception:
                         nv = None
                     if nv is not None and np.linalg.norm(nv) > 1e-12:
@@ -1190,13 +1468,6 @@ class Builder:
         tw = {(0, 0): (dd(s0, 0.0), dd(t0, 0.0)), (0, 1): (dd(s0, 1.0), dd(t1, 0.0)),
               (1, 0): (dd(s1, 0.0), dd(t0, 1.0)), (1, 1): (dd(s1, 1.0), dd(t1, 1.0))}
 
-        def twist(cu, cv, u, v):
-            a, b = tw[(cu, cv)]               # a: v-kenarı (u sabit) için, b: u-kenarı için
-            du = u if cu == 0 else 1.0 - u
-            dv = v if cv == 0 else 1.0 - v
-            if du + dv < 1e-12:
-                return 0.5 * (a + b)
-            return (du * a + dv * b) / (du + dv)
         Mfix = [[P00, P01, t0(0.0), t1(0.0)],
                 [P10, P11, t0(1.0), t1(1.0)],
                 [s0(0.0), s0(1.0), None, None],
@@ -1205,8 +1476,13 @@ class Builder:
         def H(t):
             return (2 * t ** 3 - 3 * t ** 2 + 1, -2 * t ** 3 + 3 * t ** 2, t ** 3 - 2 * t ** 2 + t,
                     t ** 3 - t ** 2)
-        N = HERMITE_GRID[bool(preview)]
+        N = grid or HERMITE_GRID[bool(preview)]
         ts = np.linspace(0.0, 1.0, N)
+        if grid:
+            # v0.48.0 (dörtgen alt yamalar): örnekler kenarlara doğru sıklaşır; ortak kenardaki
+            # teğet (çapraz türev) uydurmada daha az kayar (25'lik eşit ızgarada kenar
+            # ortasında 3°, kenara sık ızgarada aynı sayıyla < 1°)
+            ts = (1.0 - QUAD_CLUSTER) * ts + QUAD_CLUSTER * (0.5 - 0.5 * np.cos(np.pi * ts))
         C0 = [c0(u)[0] for u in ts]
         C1 = [c1(u)[0] for u in ts]
         T0 = [t0(u) for u in ts]
@@ -1216,18 +1492,30 @@ class Builder:
         S0 = [s0(v) for v in ts]
         S1 = [s1(v) for v in ts]
         Hs = [H(t) for t in ts]
-        G = np.zeros((N, N, 3))
-        for i, u in enumerate(ts):
-            hu = Hs[i]
-            for j, v in enumerate(ts):
-                hv = Hs[j]
-                Lu = hu[0] * D0[j] + hu[1] * D1[j] + hu[2] * S0[j] + hu[3] * S1[j]
-                Lv = hv[0] * C0[i] + hv[1] * C1[i] + hv[2] * T0[i] + hv[3] * T1[i]
-                Bt = sum(hu[a] * hv[b] * Mfix[a][b] for a in range(4) for b in range(4)
-                         if Mfix[a][b] is not None)
-                Bt = Bt + hu[2] * hv[2] * twist(0, 0, u, v) + hu[2] * hv[3] * twist(0, 1, u, v) \
-                    + hu[3] * hv[2] * twist(1, 0, u, v) + hu[3] * hv[3] * twist(1, 1, u, v)
-                G[i, j] = Lu + Lv - Bt
+        # v0.48.0: vektörel (eski çift döngüyle aynı sonuç; 33×33 ızgarada ~20 kat hızlı)
+        Hm = np.array(Hs, dtype=np.float64)                       # (N, 4)
+        Xu = np.array([D0, D1, S0, S1], dtype=np.float64)          # (4, N, 3)
+        Xv = np.array([C0, C1, T0, T1], dtype=np.float64)
+        Lu = np.einsum("ia,ajk->ijk", Hm, Xu)
+        Lv = np.einsum("jb,bik->ijk", Hm, Xv)
+        Mf = np.zeros((4, 4, 3))
+        for a in range(4):
+            for b in range(4):
+                if Mfix[a][b] is not None:
+                    Mf[a, b] = Mfix[a][b]
+        Bt = np.einsum("ia,jb,abk->ijk", Hm, Hm, Mf)
+        U, Vg = np.meshgrid(ts, ts, indexing="ij")
+        for cu, cv, ha, hb in ((0, 0, 2, 2), (0, 1, 2, 3), (1, 0, 3, 2), (1, 1, 3, 3)):
+            a, b = tw[(cu, cv)]
+            du = U if cu == 0 else 1.0 - U
+            dv = Vg if cv == 0 else 1.0 - Vg
+            den = du + dv
+            safe = den >= 1e-12
+            wa = np.where(safe, du / np.where(safe, den, 1.0), 0.5)
+            wb = np.where(safe, dv / np.where(safe, den, 1.0), 0.5)
+            tv = wa[..., None] * np.asarray(a) + wb[..., None] * np.asarray(b)
+            Bt = Bt + (Hm[:, ha][:, None] * Hm[:, hb][None, :])[..., None] * tv
+        G = Lu + Lv - Bt
         if not _grid_sane(G, B):
             return None                          # güvenli yedek: Coons'tan başlayan dolgu
         arr = _Pnt2Array(1, N, 1, N)
@@ -1518,7 +1806,12 @@ _SA_CACHE = {}
 
 
 def _face_normal(face, p):
-    """Yüzün p noktasına en yakın yerdeki (yönelimli) normali | None."""
+    """Yüzün p noktasına en yakın yerdeki (yönelimli) normali | None. Birleşik yamada
+    (dörtgen alt yamalar, v0.48.0) p'ye en yakın alt yüzünki."""
+    if face.ShapeType() != TopAbs_FACE:
+        face = _face_near(face, p)
+        if face is None:
+            return None
     hk = hash(face)
     ent = _SA_CACHE.get(hk)
     if ent is None or not ent[0].IsSame(face):

@@ -1,4 +1,4 @@
-# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.47.3)
+# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.48.0)
 
 > **Ad değişikliği (v0.27.0):** eklentinin görünen adı **BlendCAD** oldu. Paket kimliği
 > (`id = "blendcad"`), klasör adı, `blendcad.*` operatörleri ve `BLENDCAD_*` sınıfları
@@ -12,7 +12,7 @@ hangi dosyaya bakılacağını söyler.
 
 ## 0. Yeni sohbette nasıl başlanır
 
-Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/focused-fermi-mcfxgu`** dalı (v0.43.1; v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
+Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/modest-noether-u7izb3`** dalı (v0.48.0; v0.43.1 `claude/focused-fermi-mcfxgu`, v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
 - Eklenti `blendcad/` klasöründe, testler ve araçlar `devkit/` klasöründe.
 - **Ad (v0.40.0):** proje BlendCAD. Depo `baranzafer/mini-cad` → `baranzafer/blendcad`, paket /
   eklenti kimliği `mini_cad` → `blendcad`, operatörler `minicad.*` → `blendcad.*`, sınıflar
@@ -24,14 +24,14 @@ Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/focused-fermi-mcfxgu`** d
 
 **A) Claude Code (web) ile — önerilen, zip gerekmez**
 1. Yeni oturumu `baranzafer/blendcad` deposuyla aç.
-2. Açılış mesajı: "BlendCAD projesine devam ediyoruz. Kod `claude/focused-fermi-mcfxgu`
+2. Açılış mesajı: "BlendCAD projesine devam ediyoruz. Kod `claude/modest-noether-u7izb3`
    dalında; önce o dalı al ve DEVELOPMENT.md'yi oku." Ardından isteklerini yaz.
 3. Claude'un yapacağı kurulum:
    - Yeni oturumun kendi çalışma dalı farklı adda olabilir. O dal bu dalın son commit'inden
      başlatılır:
      ```bash
-     git fetch origin claude/focused-fermi-mcfxgu
-     git checkout -B <oturumun dalı> origin/claude/focused-fermi-mcfxgu
+     git fetch origin claude/modest-noether-u7izb3
+     git checkout -B <oturumun dalı> origin/claude/modest-noether-u7izb3
      ```
    - Başlangıç durumu için testler çalıştırılır:
      ```bash
@@ -846,6 +846,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `sweep.py` | 651 | **Profil Süpürme** (v0.26, bpy'siz, OCC): yol zinciri, profil yerleşimi, kenarı izleyen örgü (ThruSections), boru süpürme, açık profili dışarıdan kapatma |
 | `ui.py` | 841 | Operatörler, tercihler (`background`), `add_feature` (BODY ref) |
 | `curvemath.py` | 152 | bpy'siz eğri düzgünleştirme (kenetli / periyodik kübik spline) ve eğrilik |
+| `quadpatch.py` | 560 | v0.48.0: dörtgen yamalara bölme (Alias gibi), bpy / OCC'siz: kenar ortaları, merkez araması (2B izdüşüm, eğri kollar), merkez yüksekliği / normali (çapraz Hermite eğrileri), kol normalleri (dönme-minimum çerçeve) |
 | `fair.py` | 224 | Telleri Düzgünleştir operatörü (G2, düğümler yerinde) |
 | `analysis.py` | 267 | Yüzey analizi (v0.47.0): zebra ve eğrilik haritası GPU kaplaması |
 | `overlay.py` | 87 | Görünüm anahtarları: BlendCAD işaretçileri ve tel kafes (Overlays menüsü) |
@@ -1847,6 +1848,15 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
 
 ## 10. Bilinen sınırlar / açık konular
 
+- Dörtgen yamalar (v0.48.0): içbükey / dallı (L, Y biçimli) döngüler otomatik bölünmez
+  (merkez açısı < 25°); kullanıcı araya eğri çizip döngüyü 4 kenarlı / dışbükey parçalara
+  ayırmalı (Alias'taki iş akışı). Bölme noktası komşu 4 kenarlı yamada T birleşimi yapar;
+  dikiş kesip kapatıyor ama komşu Dolgu yamasının o kenardaki teğet desteği (kenar eşleşmesi
+  bulunamadığından) keskin kalabilir. Üç yüzeyin buluştuğu köşede G1 geometrik olarak
+  mümkün değil (kubbe köşesinde ~12°, eski Dolgu'da 8,6° ama kubbe %130 şişkindi).
+  Döngü ortalama düzlemine katlanmadan izdüşmeli ve sınır normalleri o düzleme 81°'den dik
+  olmamalı (silindir benzeri sargı döngüler bölünmez).
+
 - Yüzeyi Böl sınırları (v0.25): döngü kesimi yalnızca 4 kenarlı yüzeylerde ilerler (3 kenarlı
   ya da çok kenarlıda halka durur; bıçak her yüzeyde çalışır). Delikli yüzey bölünmez. Kesim
   eğrisi gövde mesh'inden (sapma ayarı kadar doğrulukla) uydurulur; çok yüzeyli bıçak ekrandaki
@@ -2096,6 +2106,33 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   Çizim düzlemi (virgül, pivot yazısı, menü; X X ile yönelimde eksen). Kes (Shift+K):
   görünümde çekilen çizgi ekranda kestiği taslak eğrilerini o noktada böler, kaydedilmiş
   eğrilere düğüm ekler. Yeni modüller `handles.py`, `draw_orient.py`, `draw_knife.py`; test t84.
+
+- **0.48.0:** **Dörtgen yamalar** (kullanıcı: "oluşan yüzeyler genel olarak sorunlu; yüzey
+  oluşturmayı diğer programlar gibi, Alias gibi 4 kenarlı yapmalıyız"). (1) Yeni yöntem
+  `QUAD` ve Otomatik'te varsayılan: 4 kenarlı olmayan eğri döngü N tane 4 kenarlı alt yamaya
+  bölünür (`quadpatch.decompose`, `Builder._quads`): kenarlar yay ortasından (segment
+  birleşimi %12 yakınsa oradan) ikiye, döngü ortalama düzlemine izdüşürülüp merkez 2B'de
+  bütün kolların içeride kalıp kesişmediği ve merkez açılarının en dengeli olduğu yere
+  (aday ızgarası + daraltma), yüksekliği / normali kenar ortalarından karşıya uzanan daire
+  benzeri Hermite çapraz eğrilerinden. Kollar kenara dik çıkar, içbükey bölgede kıvrılır.
+  Her alt yama Hermite sınır yüzeyi (`_hermite(plane_fn=, grid=)`): kollar boyunca iki alt
+  yama aynı normal fonksiyonunu kullanır (G1 yapı gereği), dış kenarda komşu varsa (Teğet)
+  komşunun / şeridin düzlemi, yoksa sınır eğrilerinden türetilen düzlem (`QUAD_FREE_PLANES`).
+  Sonuç alt yüzlerin bileşiği (TopoDS_Compound); `_face_normal` / `_filling` destek kenarı /
+  `shape_folded` bunu tanır (`_face_near`, kutu ön elemeli, önbellekli). Komşu yamayla T
+  birleşimi dikişte kesilip kapanır (kubbe + duvarlar modeli Kapalı katı). (2) Ölçüm
+  (`occ_quad_check.py`, küre üzerinde 3-7 kenarlı büyük çember yamaları): küreden sapma
+  %0,4–1, normal ≤ 1,7°; Dolgu %25–63 / 19–34°, N-kenarlı %7–31 / 7–21°. Kubbe + duvar
+  Teğet: kenar ortasında 0,6°. Süre yama başına 0,2–0,7 sn. (3) Bölünmeyen durumlar
+  (Otomatik eski yola döner): sivri köşeli üçgen (iç açı < 65°: koni köşe yaması tam koni
+  kalır), ince üçgen şerit (en kısa kenar < 0,25 × ikinci), merkez açısı < 25° (içbükey /
+  dallı döngü: tampon dosyasındaki 6 kenarlı L/Y yama) ya da katlanan alt yama; etikete
+  "araya eğri çizip döngüyü böl" ipucu eklenir. Tampon dosyasında sonuç v0.47.3 ile aynı.
+  (4) Hermite ızgarası vektörel (eski çift döngüyle aynı sonuç; occ_blend / ring çıktıları
+  birebir aynı). Önbellek anahtarında önizleme bayrağı: 4 kenarlı olmayan Otomatik yamalar
+  (`_preview_keyed`). Test t93 (OCC'siz); araç `occ_quad_check.py`; occ_* araçları
+  quadpatch.py'yi de bağlar. Not: GitHub'daki devkit testleri v0.43.1'den (t72, t84, t87,
+  t89 v0.44-0.47 davranışlarına göre bayat; yereldeki güncel testler yüklenmemişti).
 
 - **0.47.3:** Kullanıcı: "araya eğri attım ama daha kötü oldu; yuvarlakların faydası yok;
   BlendCAD işaretçilerini kapatıp açabileyim". (1) **Köşe teğet düzlemleri**

@@ -9,7 +9,7 @@ _src = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "/home/claude/blend
 _pkg = tempfile.mkdtemp()
 os.makedirs(os.path.join(_pkg, "mc"))
 open(os.path.join(_pkg, "mc", "__init__.py"), "w").close()
-for _f in ("geometry.py", "errors.py"):
+for _f in ("geometry.py", "errors.py", "quadpatch.py"):
     os.symlink(os.path.join(_src, _f), os.path.join(_pkg, "mc", _f))
 sys.path.insert(0, _pkg)
 from mc import geometry as g
@@ -42,6 +42,8 @@ bottom = [line(corners[k-1], corners[k]) for k in range(4)]
 patches.append({"idx": len(patches), "name": "taban", "chain": bottom, "sides": [[s] for s in bottom], "method": "AUTO"})
 
 def normal_at(face, p):
+    if hasattr(g, "_face_near"):
+        face = g._face_near(face, p)   # v0.48.0: dörtgen alt yamalı birleşik yama
     surf = BRep_Tool.Surface_s(face)
     uv = ShapeAnalysis_Surface(surf).ValueOfUV(gp_Pnt(*p), 1e-7)
     pr = GeomLProp_SLProps(surf, uv.X(), uv.Y(), 1, 1e-9)

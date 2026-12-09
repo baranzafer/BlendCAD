@@ -1,4 +1,4 @@
-# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.43.1)
+# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.48.0)
 
 > **Ad değişikliği (v0.27.0):** eklentinin görünen adı **BlendCAD** oldu. Paket kimliği
 > (`id = "blendcad"`), klasör adı, `blendcad.*` operatörleri ve `BLENDCAD_*` sınıfları
@@ -12,7 +12,7 @@ hangi dosyaya bakılacağını söyler.
 
 ## 0. Yeni sohbette nasıl başlanır
 
-Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/focused-fermi-mcfxgu`** dalı (v0.43.1; v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
+Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/modest-noether-u7izb3`** dalı (v0.48.0; v0.43.1 `claude/focused-fermi-mcfxgu`, v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
 - Eklenti `blendcad/` klasöründe, testler ve araçlar `devkit/` klasöründe.
 - **Ad (v0.40.0):** proje BlendCAD. Depo `baranzafer/mini-cad` → `baranzafer/blendcad`, paket /
   eklenti kimliği `mini_cad` → `blendcad`, operatörler `minicad.*` → `blendcad.*`, sınıflar
@@ -24,14 +24,14 @@ Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/focused-fermi-mcfxgu`** d
 
 **A) Claude Code (web) ile — önerilen, zip gerekmez**
 1. Yeni oturumu `baranzafer/blendcad` deposuyla aç.
-2. Açılış mesajı: "BlendCAD projesine devam ediyoruz. Kod `claude/focused-fermi-mcfxgu`
+2. Açılış mesajı: "BlendCAD projesine devam ediyoruz. Kod `claude/modest-noether-u7izb3`
    dalında; önce o dalı al ve DEVELOPMENT.md'yi oku." Ardından isteklerini yaz.
 3. Claude'un yapacağı kurulum:
    - Yeni oturumun kendi çalışma dalı farklı adda olabilir. O dal bu dalın son commit'inden
      başlatılır:
      ```bash
-     git fetch origin claude/focused-fermi-mcfxgu
-     git checkout -B <oturumun dalı> origin/claude/focused-fermi-mcfxgu
+     git fetch origin claude/modest-noether-u7izb3
+     git checkout -B <oturumun dalı> origin/claude/modest-noether-u7izb3
      ```
    - Başlangıç durumu için testler çalıştırılır:
      ```bash
@@ -799,7 +799,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | Dosya | Satır | Görev |
 |---|---:|---|
 | `__init__.py` | 37 | Kayıt sırası: recorder → kernel → core → constraints → links → ui → panels → pick → draw → split → wire → bool_overlay |
-| `kernel.py` | 233 | OCP kurulumu / yükleme (v0.43.1: canlı pip satırı, süre, hata satırı, bitince bildirim `NOTIFY`, `open_log`); eski adla (mini_cad) indirilmiş çekirdek klasörü yeni klasör yokken kullanılır (`_old_site_dir`) |
+| `kernel.py` | 338 | OCP kurulumu / yükleme (v0.43.1: canlı pip satırı, süre, hata satırı, bitince bildirim `NOTIFY`, `open_log`); eski adla (mini_cad) indirilmiş çekirdek klasörü yeni klasör yokken kullanılır (`_old_site_dir`); v0.43.2: çekirdek klasörü `sys.path` başına konur ve Blender `extensions/.local` içinde yarım kalmış bir OCP bizimkini gölgeliyordu; v0.43.4: başka eklentinin (STEPper Reborn wheel'i) açtığı OCP `sys.modules`'tan kullanılır, OCP modülleri asla atılmaz; v0.43.3: pip önce `site-ocp79.new` hazırlık klasörüne kurar, sonra takas (`_swap_in`); OCP bu süreçte **bizim klasörden** yüklüyse (`_ocp_loaded`, Windows `GetModuleHandleW`) takas açılışta `cleanup_old_sites`'ta; "already registered" → yeniden başlat mesajı + ilk hata (`_occ["first"]`) |
 | `compat.py` | 50 | v0.40.0: eski (Mini CAD) .blend dosyalarında `minicad_*` sahne ayarlarını `blendcad_*`'a taşır (load_post) |
 | `engine.py` | 399 | bpy'siz OCC motoru (komut işleyici, önbellekler) |
 | `engine_host.py` | 52 | Alt süreç girişi; paketi sahte `blendcad_engine` paketi olarak yükler |
@@ -814,27 +814,27 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `constraints_arcs.py` | 302 | Yay kısıtları: yay grubu, sanal merkez, yayı yeniden kurma, Pürüzsüz (G2) eğrilik eşleme |
 | `draw_dims.py` | 414 | DimMixin: genel Ölçü aracı, ölçü değeri düzenleme, Yatay / Dikey, karışık referanslı seçim |
 | `constraints_glyphs.py` | 268 | Kısıt simgesi çizimi, `glyph_at` |
-| `draw.py` | 946 | **BLENDCAD_OT_draw** ana operatör: invoke, durum çubuğu, araç değiştirme, palet olayları, `modal` / `_modal_inner`, kayıt; **BLENDCAD_OT_edit_sketch** (Çizimi Düzenle) ve menü girişleri |
+| `draw.py` | 1163 | **BLENDCAD_OT_draw** ana operatör: invoke, durum çubuğu, araç değiştirme, palet olayları, `modal` / `_modal_inner`, kayıt; **BLENDCAD_OT_edit_sketch** (Çizimi Düzenle) ve menü girişleri |
 | `draw_common.py` | 531 | Sabitler / renkler, ölçü ayrıştırma, `_Refs` (yakalama referansları), GPU yardımcıları, `_move_node` / `_move_handle`, araç tabloları |
 | `draw_plane.py` | 537 | PlaneMixin: düzlem seçimi (yön, sonra yükseklik), ızgara ve ızgara yakalama, düzleme bakış, geçici zemin (G) |
 | `draw_snap.py` | 965 | SnapMixin: nokta yakalama, çıkarım kılavuzları, kilitler, önizleme, T ile iz |
-| `draw_sketch.py` | 1012 | SketchMixin: nokta koyma, `_commit`, Bitir (`_finish_sketch`), oto kısıt, yüzey, taslak geri al / yinele |
-| `draw_edit.py` | 666 | EditMixin: taslak noktası / tutamaç / eğri (v0.42.0, herhangi bir yerinden) sürükleme, pivot, sürüklerken yakalama, sürüklerken ölçü yardımcısı |
+| `draw_sketch.py` | 1036 | SketchMixin: nokta koyma, `_commit`, Bitir (`_finish_sketch`), oto kısıt, yüzey, taslak geri al / yinele |
+| `draw_edit.py` | 699 | EditMixin: taslak noktası / tutamaç / eğri (v0.42.0, herhangi bir yerinden) sürükleme, pivot, sürüklerken yakalama, sürüklerken ölçü yardımcısı; v0.45.0: tutamaç yüzeye yapışmaz, Uydur'da bırakınca `_surf_fit_after_drag`, Mıknatıs'ta tel izdüşümlü çizilir |
 | `draw_glyphs.py` | 271 | ConstraintUIMixin: kısıt için kenar / nokta seçimi, simge sağ tık menüsü |
 | `draw_render.py` | 280 | RenderMixin: 3D / 2D çizim işleyicileri, ölçü giriş kutusu |
 | `sketchmath.py` | 1239 | bpy'siz taslak düzenleme matematiği: bezier bölme, varlıklar, kesişimler, Kırp / Uzat / Böl / Ötele / Köşe yuvarla / Pah |
-| `draw_modify.py` | 640 | ModifyMixin: Değiştir araçlarının seçimi, önizlemesi, olayları ve çizimi |
+| `draw_modify.py` | 745 | ModifyMixin: Değiştir araçlarının seçimi, önizlemesi, olayları ve çizimi; v0.44.0: Sil aracında çizgi düğümü çözülür (`_del_node_at`, önizleme) |
 | `draw_xform.py` | 684 | TransformMixin: Düzenle / Desen araçları (seçim, temel nokta, hedef, önizleme, ölçü kutusu) |
 | `shapemath.py` | 337 | bpy'siz şekil matematiği: dikdörtgen çeşitleri, çokgen, kanallar, yay kanal, elips, 3 doğruya teğet daire, düzleme izdüşüm |
 | `draw_shapes.py` | 499 | ShapeMixin: çok tıklamalı şekiller, Nokta, Teğet daire, Geometri yansıt |
 | `draw_text.py` | 320 | TextMixin: Metin aracı (yazı → eğri), Taslağa al (Edit Sketch): tek spline (`_edit_load`) ve bütün çizim (`_edit_load_all`, `_edit_plane`) |
 | `links.py` | 282 | İlişkisel desen / yansıtma: kopyaları kaynaktan yeniden üretir, adet değişince ekler / siler |
 | `draw_skcons.py` | 433 | SketchConsMixin: taslak kısıtları (uid referansı, canlı çözüm, Bitir'de gerçek kısıt), sağ tıkla silme |
-| `draw_snapctl.py` | 177 | SnapCtlMixin (v0.37.0): yakalama türleri (Nokta F5 / Kenar F6 / Kılavuz F7 / Izgara I / hepsi F8), alttaki yakalama çubuğu, uç mıknatısı yarıçapı (`_magnet_px`) |
-| `draw_select.py` | 491 | SelectMixin (v0.37.0): Seç aracında taslak noktası seçimi (tık / Shift / kutu, `msel`), birlikte taşıma, seçim menüsü (Birleştir / tutamaç türü / pivot yönelimi; V) ve `_merge_points`, `_set_handles` |
-| `handles.py` | 307 | bpy'siz tutamaç türleri (v0.38.0): segmentte `h0` / `h3`, `set_type`, `toggle_free_align`, Blender'ın otomatik tutamaç formülü (`auto_handles`), `refresh`, `handle_drag_mode`, `bezier_types`; v0.42.0 eğriden tutma: `bez_point`, `drag_segment`, `seg_closest_t` |
+| `draw_snapctl.py` | 218 | SnapCtlMixin (v0.37.0): yakalama türleri (Nokta F5 / Kenar F6 / Kılavuz F7 / Izgara I / hepsi F8), alttaki yakalama çubuğu, uç mıknatısı yarıçapı (`_magnet_px`); v0.45.0: Shift+F9 `_surf_wire_toggle` |
+| `draw_select.py` | 542 | SelectMixin (v0.37.0): Seç aracında taslak noktası seçimi (tık / Shift / kutu, `msel`), birlikte taşıma, seçim menüsü (Birleştir / tutamaç türü / pivot yönelimi; V) ve `_merge_points`, `_set_handles`; v0.44.0: Çöz / Dissolve Vertices (`_dissolve_nodes`, menü + Ctrl+X / Del) |
+| `handles.py` | 486 | bpy'siz tutamaç türleri (v0.38.0): segmentte `h0` / `h3`, `set_type`, `toggle_free_align`, Blender'ın otomatik tutamaç formülü (`auto_handles`), `refresh`, `handle_drag_mode`, `bezier_types`; v0.42.0 eğriden tutma: `bez_point`, `drag_segment`, `seg_closest_t`; v0.44.0: düğüm çözme `dissolve` (uç teğetlerini koruyan tek kübik, `_fit_run` + Gauss-Newton `_refine`); v0.45.0: ortak `fit_cubic`, yüzeye oturtma `surface_fit` |
 | `draw_orient.py` | 243 | OrientMixin (v0.38.0): pivot yönelimleri (Global / Yerel / Normal / Görünüm / 3B imleç / Çizim düzlemi), virgül kısayolu, sürüklerken X / Y / Z ve Shift+X / Y / Z sırası, pivot altındaki yönelim yazısı |
-| `draw_surface.py` | 277 | SurfaceMixin (v0.41.0): Yüzeyde çiz (AutoGrid, F9) — imleç modelin üstündeyse nokta yüzeye, düzlem teğet düzleme; model köşe / kenar ortası / kenar yakalaması; imleçte küçük ızgara; v0.42.0 sürüklemede yüzey (`_surf_drag`, `_surf_project`) |
+| `draw_surface.py` | 491 | SurfaceMixin (v0.41.0): Yüzeyde çiz (AutoGrid, F9) — imleç modelin üstündeyse nokta yüzeye, düzlem teğet düzleme; model köşe / kenar ortası / kenar yakalaması; imleçte küçük ızgara; v0.42.0 sürüklemede yüzey (`_surf_drag`, `_surf_project`); v0.45.0 yüzeyde tel: `_surf_wire_mode`, `_surf_closest` (closest_point_on_mesh), `_surf_seg_obj`, `_surf_fit_segs`, `_surf_wire_samples`; v0.46.0 çizim metodu (`METHODS`, `method_current` / `method_store` / `method_load` / `method_apply`, tercih `surf_method`), çizgi bağı `st["surf"]` (`_surf_find_obj`, `_surf_stroke_obj`) |
 | `meshsnap.py` | 103 | v0.41.0, bpy'siz: mesh topolojisi (köşe → çokgen), yüz ve komşularının aday köşe / kenarları, ışına en yakın kenar noktası, model yakalaması (`pick`) |
 | `draw_knife.py` | 365 | KnifeMixin (v0.38.0): Kes aracı (Shift+K) — görünümde çekilen çizginin kesme düzlemi, taslakta bölme, kaydedilmiş eğriye düğüm ekleme |
 | `drawmath.py` | 627 | bpy'siz çizim matematiği: düzlemler, doğru / yay / daire / dikdörtgen, B-spline→Bézier (Boehm), Catmull-Rom, kalem, kılavuz rafinesi |
@@ -844,15 +844,20 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `surfmath.py` | 442 | bpy'siz bölme matematiği: bezier bölme / en yakın parametre, kenar parametresi, Coons (3 / 4 kenar), üçgen ağda en yakın nokta ve ışın (`Mesh`), izdüşüm, bezier zinciri uydurma (`fit_chain`) |
 | `pick.py` | 642 | Kenar seçim modu (hover + tık), sarı gövde kenarları, B ile fillet, P ile profil süpürme |
 | `sweep.py` | 651 | **Profil Süpürme** (v0.26, bpy'siz, OCC): yol zinciri, profil yerleşimi, kenarı izleyen örgü (ThruSections), boru süpürme, açık profili dışarıdan kapatma |
-| `ui.py` | 590 | Operatörler, tercihler (`background`), `add_feature` (BODY ref) |
-| `panels.py` | 566 | N panelleri: Gövde, Seçim ve Tel Kafes, Kısıtlar, Yüzeyler, Simetri, Boolean, Fillet, İşlem Sırası, Ayarlar, Export |
+| `ui.py` | 841 | Operatörler, tercihler (`background`), `add_feature` (BODY ref) |
+| `curvemath.py` | 152 | bpy'siz eğri düzgünleştirme (kenetli / periyodik kübik spline) ve eğrilik |
+| `quadpatch.py` | 560 | v0.48.0: dörtgen yamalara bölme (Alias gibi), bpy / OCC'siz: kenar ortaları, merkez araması (2B izdüşüm, eğri kollar), merkez yüksekliği / normali (çapraz Hermite eğrileri), kol normalleri (dönme-minimum çerçeve) |
+| `fair.py` | 224 | Telleri Düzgünleştir operatörü (G2, düğümler yerinde) |
+| `analysis.py` | 267 | Yüzey analizi (v0.47.0): zebra ve eğrilik haritası GPU kaplaması |
+| `overlay.py` | 87 | Görünüm anahtarları: BlendCAD işaretçileri ve tel kafes (Overlays menüsü) |
+| `panels.py` | 772 | N panelleri: Gövde, Seçim ve Tel Kafes, Kısıtlar, Yüzeyler, Simetri, Boolean, Fillet, İşlem Sırası, Ayarlar, Export |
 | `bool_overlay.py` | 177 | Boolean vurgusu, CAD kenarları, hayalet çizimi |
 | `wire.py` | 308 | Mesh kenarlarından bezier tel kafes |
 | `blendcad.py` | 426 | BlendCAD başlatıcı gizmo, şerit operatörü (`blendcad.workspace`), GPU ressamı, başlık düğmesi |
 | `ribbon.py` | 760 | bpy'siz şerit: yerleşim, olaylar, açılır liste, açıklama kartı, bildirim, başlatıcı çizimi |
-| `ribbon_data.py` | 470 | Şerit içeriği: sekmeler, gruplar, düğmeler, kart metinleri |
+| `ribbon_data.py` | 624 | Şerit içeriği: sekmeler, gruplar, düğmeler, kart metinleri |
 | `ribbon_icons.py` | 435 | 3B / delik / vida / araç / düzlem / seçenek simgeleri |
-| `ribbon_actions.py` | 420 | Şerit düğmeleri → BlendCAD işlevleri: çizim araçları, operatörler, açılır panel pencereleri, aç / kapa, düğme durumu |
+| `ribbon_actions.py` | 719 | Şerit düğmeleri → BlendCAD işlevleri: çizim araçları, operatörler, açılır panel pencereleri, aç / kapa, düğme durumu |
 | `ribbon_forms.py` | 846 | Araç pencereleri toolkit'i (bpy'siz): UI kurucusu, FormHost (olaylar, yazma, sürükleme, açılır liste, çizim) |
 | `ribbon_formspecs.py` | 1415 | Araç pencerelerinin içerikleri (eski N paneli içeriği yeni tasarımla) |
 | `ribbon_ctx.py` | 625 | Bağlam: boşta üzerine gelme (eğri / yüzey), vurgu çizimi, sağ tık menülerinin içeriği ve eylemleri, çizim / kenar seçimi kancaları |
@@ -1398,6 +1403,16 @@ birlikte taşıyabilmeli"):
   aradaki sıfır boylu parça silinir (oto referanslar yeniden eşlenir); açık çizginin ilk ve son
   düğümü birleşirse çizgi **kapanır** (`last_closed`, F ile yüzey). Yapı değişen çizgide
   `node_ids` sıfırlanır, `uid` düşer; boşalan çizgi silinir.
+- **Çöz / Dissolve Vertices** (v0.44.0; kullanıcı: "vertex silme ekleyelim ama Dissolve Vertices
+  şeklinde olsun"): Seç'te seçili noktalar (ya da seçili tutamacın noktası) Ctrl+X / Del ya da sağ
+  tık menüsündeki "Nokta: Çöz" ile; Sil aracında çizgi noktasının üstüne gelip tıklayınca (önizleme:
+  eski parçalar kırmızı ince, yeni parça kesikli renk). `handles.dissolve`: düğüm silinir, iki
+  yanındaki parçalar tek kübik olur — uçlar ve uç teğetleri korunur, tutamaç boyları örneklere
+  Gauss-Newton ile uydurulur (bölünmüş bir kübik aynen geri gelir); hepsi aynı doğrultuda doğruysa
+  doğru kalır. Ardışık düğümler tek parça olur. Açık çizginin ucu uç parçasıyla gider; iki noktalı
+  çizgi tümden gider. Kapalı çizgide en az iki nokta kalmalı. Kalan tarafın Vektör / Otomatik
+  tutamacı Hizalı olur (biçim bozulmasın). Oto kısıt "chain" referansları eşlenir, `node_ids`
+  sıfırlanır, `uid` düşer.
 
 **Tutamaç türleri (v0.38.0, `handles.py`;** kullanıcı: "noktaların kontrol tutamaçlarının türü
 değiştirilebilsin: Free, Automatic, Vector, Aligned, Toggle Free/Align"):
@@ -1504,9 +1519,49 @@ topolojili referans modelin yüzeyini takip ederek, köşe ve kenarlarını izle
   ikinci adımında yüzey izlenmez.
 - Doğrular yüzey noktaları arasında düz kalır (eğri yüzeyde içinden geçebilir); sık nokta ya
   da Spline / Uydur ile çizilir.
+- **Yüzeyde tel (v0.45.0;** kullanıcı: "yüzey mıknatıs, eğri ona yapışmış metal tel, tutamaçlar
+  tele iple bağlı kopçalar; kopça çekilince tel mıknatıs yüzeyinde gezinerek hareket etsin,
+  kopçalar mıknatıstan etkilenmesin" — iki yöntem de seçilebilir olsun): Yüzey açıkken
+  tutamaç sürüklemesi `_surf_drag`'den geçmez (sürükleme düzleminde serbest); noktalar ve eğri
+  gövdesi yüzeye yapışmaya devam eder. `blendcad_surf_wire` (Shift+F9, panel / şerit):
+  **Mıknatıs tel** (varsayılan) — kopçalar yerinde kalır, tel `_surf_wire_samples` ile yüzeye
+  izdüşürülmüş çizilir (kopçaların eğrisi silik), Bitir'de her parça izdüşüme uydurulur;
+  **Tutamaçları uydur** — tutamaç bırakılınca sürüklenen parça ve komşuları
+  (`_surf_fit_after_drag`), yeni çizgi taslağa eklenirken (`_commit`) bütün parçaları uydurulur
+  (tutamaç kayar). Uydurma `handles.surface_fit`: parça örnekleri `closest_point_on_mesh` ile
+  yüzeye iner, uçlar yüzeyde, uç teğetleri kopça yönünün teğet düzleme izdüşümü, boylar
+  `fit_cubic` (Gauss-Newton). Kontrol noktası sayısı değişmez; tek kübik olduğundan çok kavisli
+  yüzeyde tel yüzeye yaklaşık oturur. Serbest eğri ve (v0.45.1) yay parçaları; uydurulan yay
+  serbest eğri olur, aynı yayın parçaları ortak `grp`'ta kalır; doğrular düz kalır. Yüzeye
+  zaten oturan parçaya (en büyük sapma kirişin %0,5'i; yüzlü mesh payı) dokunulmaz: yay yay kalır.
+  v0.45.1: yakalama çubuğunda Yüzey'in yanında "Mıknatıs / Uydur" düğmesi (`wire`, tık /
+  Shift+F9), şeritte Seçenekler → "Mıknatıs tel" (`OPT_WIRE`; `SCENE_TOGGLES` üçüncü öğe =
+  kapalı değeri).
+- **Çizim metodu (v0.46.0;** kullanıcı: "yeni eklediğim eğri özgür davranıyor; kalıcı ve
+  seçilebilir olsun, çizime başlarken sorsun ya da çizerken kısayolla değişsin, panelde çizim
+  aracı açıkken çizim metodları düğmesi olsun"): `draw_surface.METHODS` = Serbest (OFF) /
+  Yüzeyde noktalar (POINTS) / Mıknatıs tel (MAGNET) / Tutamaçları uydur (FIT). Kalıcı değer
+  eklenti tercihi `surf_method` (oturumdan bağımsız; `preferences.is_dirty`); sahnedeki
+  `blendcad_autogrid` + `blendcad_surf_wire` (POINTS eklendi; v0.46.1: öğelere sabit numara —
+  MAGNET 0, FIT 1, POINTS 2 — Blender sıra numarası sakladığından eski dosyada MAGNET POINTS
+  okunuyordu) aracın o anki durumu, ikisinin
+  `update`'i (`_on_surf_method`) tercihe yazar; çizim aracı açılırken `method_load` tercihi
+  sahneye uygular, `surf_ask` açıksa `BLENDCAD_MT_surf_method` menüsü açılır. Menü: Shift+F9,
+  yakalama çubuğundaki metot düğmesi (seçili metodun kısa adı), şerit Seçenekler → "Çizim
+  metodu" (`OPT_WIRE`, `wm.call_menu`), N paneli "Çizim metodu: …" düğmesi, Tercihler.
+  Operatör `blendcad.surf_method` (`method_apply`).
+- **Çizgi bağı (v0.46.0):** v0.45'te parça ancak iki ucu tam yüzeydeyse (3 px) yönteme
+  giriyordu; spline aracının ara noktaları teğet düzlemde kaldığından yeni çizgi serbest
+  kalıyordu. Şimdi yüzey açıkken `_commit` çizgiyi modele bağlar (`st["surf"]`: düğümlerin
+  çoğu, altlarındaki modelin yüzeyine çizgi boyunun %5'inden yakınsa); bağı olmayan (eski /
+  taslağa alınmış) çizgide bir kez aranıp yazılır (bulunamazsa False). Bağlı çizginin serbest
+  eğri / yay parçaları izdüşülür / uydurulur. v0.46.2: uydurmada noktalar (uçlar) yerinde
+  kalır, yalnız tutamaçlar değişir — 0.46.0'da noktalar da yüzeye çekiliyordu; başka çizgiye
+  bağlı uç ayrı kalıp yüzey döngüsü 0.025 açılıyordu. Parçanın modeli iki ucundaki ışın vuruşundan (`_surf_seg_obj`,
+  önbellekli).
 
 **Sahne ayarları:** `blendcad_grid_snap`, `blendcad_grid_alpha`, `blendcad_draw_target`,
-`blendcad_look_at`, `blendcad_pick_plane`, `blendcad_auto_constraints`,
+`blendcad_look_at`, `blendcad_pick_plane`, `blendcad_surf_wire`, `blendcad_auto_constraints`,
 `blendcad_show_constraints`, `blendcad_snap_points`, `blendcad_snap_edges`,
 `blendcad_snap_guides`, `blendcad_snap_radius` (v0.37.0), `blendcad_orient` (v0.38.0), `blendcad_drag_relative` (v0.39.0), `blendcad_autogrid` (v0.41.0), `blendcad_grid_show`, `blendcad_surf_grid`, `blendcad_plane_alpha` (v0.42.0).
 
@@ -1682,6 +1737,10 @@ Betiğin yaptıkları:
 | t79 | Delik hesapları: Pappus hacmi (düz, kör uçlu, düz dip, havşa başlı, havşalı), profil yüzeyin üstünden başlar, geçersiz değerler, ISO tabloları, birim ölçeği, açıklama |
 | tools/bpy_hole_check.py | GERÇEK Blender + OCC: her delik türünde çıkan hacim = analitik; iki delik; yatay delik; ağza pah; hatalı havşa; ön ayarlar (M8); yakalama adayları; yanı delen delik → içeri kaydır; hatalı delik önerisi; isteğe bağlı Delik penceresi PNG'si |
 | t89 | Çekirdeği kur (v0.43.1): sahte pip ile `_run` (canlı satır, hata satırı), `_worker` (ilk paket olmazsa ikincisi, günlük), `_announce` (yüklendi / yeniden başlat / başarısız, bir kez), şerit penceresi `_kernel_install` (sürerken süre + pip satırı + pasif düğme; sonra sonuç, hata, Yeniden dene, Günlüğü aç) |
+| t90 | Çekirdek hazırlık kurulumu (v0.43.3): her paket boş `site-ocp79.new`'e (`--upgrade` yok), başarılıysa takas; OCP açıksa asıl klasöre dokunulmaz, takas sonraki açılışta; başarısızsa hazırlık silinir; işaretsiz yarım hazırlık takas edilmez; "already registered" → yeniden başlat + ilk hata; v0.43.4: başka klasörden açık OCP takası engellemez, başka eklentinin açık OCP'si kullanılır |
+| t91 | Düğüm çözme (v0.44.0): `handles.dissolve` — doğrudaş doğrular doğru kalır, köşe eğri olur (uç teğetleri), ikiye bölünmüş kübik aynen geri gelir, açık çizgi ucu, ardışık düğümler, kapalı çizgi (0. düğüm, en az iki nokta), tür koruma, 2B |
+| t92 | Yüzeyde tel (v0.45.0): `handles.surface_fit` — kürede kopçası dışarı çekilmiş eğri yüzeye oturur (uçlar yerinde, teğetler teğet düzlemde ve kopça yönünde), düzlemdeki eğri değişmez, düzlem üstündeki kopçalar indirilir, izdüşüm yok / çakışık uç → None, dik çekilmiş kopça |
+| (bg) | v0.46.0 çizgi bağı arka plan Blender'ında (kaynaktan): noktaları yüzeyden biraz uzak spline bağlanır, uydurma düğümleri yüzeye çeker ve kopmaz, doğru + eğri ortak uç, uzak çizgi bağlanmaz (False), bağsız parçaya dokunulmaz, metotlar — betik devkit/tools/bg_surface_bind.py |
 | t88 | Tampon köşesi (v0.43.0): `loopfix.hooks` kullanıcı dosyasının gerçek noktalarıyla (2,82 mm / 175°) ve sentetik (eşit / %3 düz / %1 düz / %3 kanca / tek parça); `_snap_opposite` (0.2519 → 0.25, uzak / eşit sınır, sıra); `_tri_to_quad` (şeritte kısa kenar taban, dengeli üçgende ve köşe yamasında eski kural) — `geometry.py`'den AST ile ayıklanır |
 | t87 | Eğriden tutma (v0.42.0): `drag_segment` / `seg_closest_t`, Seç'te vurgulama ve çekme (doğru → eğri, uçlar ve köşedeki komşu yerinde, kutu başlamaz, Ctrl+Z), teğet birleşim korunur, Çizgi aracında sürükle / tık, yay parçası (`grp`), yüzeyde nokta / model köşesi / Ctrl / eğriden / tutamaç sürüklemesi, F9 kapalıyken düzlem; Alt+I, düzlem opaklığı 0, Görünüm penceresi |
 | t86 | Yüzeyde çiz (v0.41.0): topoloji / aday köşe-kenar / pick, F9 ve yakalama çubuğu, yüzey noktası ve teğet düzlem normali, model köşesi (mıknatıs), kenar ortası, kenar, Ctrl, F6 kapalı, yüzeyde çizgi (noktalar yüzeyde, zincir düzlemi teğet), model dışı, XY kilidi, daire düzlemi ve ikinci adım, F9 kapalı, imleç ızgarası |
@@ -1788,6 +1847,15 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
 ---
 
 ## 10. Bilinen sınırlar / açık konular
+
+- Dörtgen yamalar (v0.48.0): içbükey / dallı (L, Y biçimli) döngüler otomatik bölünmez
+  (merkez açısı < 25°); kullanıcı araya eğri çizip döngüyü 4 kenarlı / dışbükey parçalara
+  ayırmalı (Alias'taki iş akışı). Bölme noktası komşu 4 kenarlı yamada T birleşimi yapar;
+  dikiş kesip kapatıyor ama komşu Dolgu yamasının o kenardaki teğet desteği (kenar eşleşmesi
+  bulunamadığından) keskin kalabilir. Üç yüzeyin buluştuğu köşede G1 geometrik olarak
+  mümkün değil (kubbe köşesinde ~12°, eski Dolgu'da 8,6° ama kubbe %130 şişkindi).
+  Döngü ortalama düzlemine katlanmadan izdüşmeli ve sınır normalleri o düzleme 81°'den dik
+  olmamalı (silindir benzeri sargı döngüler bölünmez).
 
 - Yüzeyi Böl sınırları (v0.25): döngü kesimi yalnızca 4 kenarlı yüzeylerde ilerler (3 kenarlı
   ya da çok kenarlıda halka durur; bıçak her yüzeyde çalışır). Delikli yüzey bölünmez. Kesim
@@ -2038,6 +2106,146 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   Çizim düzlemi (virgül, pivot yazısı, menü; X X ile yönelimde eksen). Kes (Shift+K):
   görünümde çekilen çizgi ekranda kestiği taslak eğrilerini o noktada böler, kaydedilmiş
   eğrilere düğüm ekler. Yeni modüller `handles.py`, `draw_orient.py`, `draw_knife.py`; test t84.
+
+- **0.48.0:** **Dörtgen yamalar** (kullanıcı: "oluşan yüzeyler genel olarak sorunlu; yüzey
+  oluşturmayı diğer programlar gibi, Alias gibi 4 kenarlı yapmalıyız"). (1) Yeni yöntem
+  `QUAD` ve Otomatik'te varsayılan: 4 kenarlı olmayan eğri döngü N tane 4 kenarlı alt yamaya
+  bölünür (`quadpatch.decompose`, `Builder._quads`): kenarlar yay ortasından (segment
+  birleşimi %12 yakınsa oradan) ikiye, döngü ortalama düzlemine izdüşürülüp merkez 2B'de
+  bütün kolların içeride kalıp kesişmediği ve merkez açılarının en dengeli olduğu yere
+  (aday ızgarası + daraltma), yüksekliği / normali kenar ortalarından karşıya uzanan daire
+  benzeri Hermite çapraz eğrilerinden. Kollar kenara dik çıkar, içbükey bölgede kıvrılır.
+  Her alt yama Hermite sınır yüzeyi (`_hermite(plane_fn=, grid=)`): kollar boyunca iki alt
+  yama aynı normal fonksiyonunu kullanır (G1 yapı gereği), dış kenarda komşu varsa (Teğet)
+  komşunun / şeridin düzlemi, yoksa sınır eğrilerinden türetilen düzlem (`QUAD_FREE_PLANES`).
+  Sonuç alt yüzlerin bileşiği (TopoDS_Compound); `_face_normal` / `_filling` destek kenarı /
+  `shape_folded` bunu tanır (`_face_near`, kutu ön elemeli, önbellekli). Komşu yamayla T
+  birleşimi dikişte kesilip kapanır (kubbe + duvarlar modeli Kapalı katı). (2) Ölçüm
+  (`occ_quad_check.py`, küre üzerinde 3-7 kenarlı büyük çember yamaları): küreden sapma
+  %0,4–1, normal ≤ 1,7°; Dolgu %25–63 / 19–34°, N-kenarlı %7–31 / 7–21°. Kubbe + duvar
+  Teğet: kenar ortasında 0,6°. Süre yama başına 0,2–0,7 sn. (3) Bölünmeyen durumlar
+  (Otomatik eski yola döner): sivri köşeli üçgen (iç açı < 65°: koni köşe yaması tam koni
+  kalır), ince üçgen şerit (en kısa kenar < 0,25 × ikinci), merkez açısı < 25° (içbükey /
+  dallı döngü: tampon dosyasındaki 6 kenarlı L/Y yama) ya da katlanan alt yama; etikete
+  "araya eğri çizip döngüyü böl" ipucu eklenir. Tampon dosyasında sonuç v0.47.3 ile aynı.
+  (4) Hermite ızgarası vektörel (eski çift döngüyle aynı sonuç; occ_blend / ring çıktıları
+  birebir aynı). Önbellek anahtarında önizleme bayrağı: 4 kenarlı olmayan Otomatik yamalar
+  (`_preview_keyed`). Test t93 (OCC'siz); araç `occ_quad_check.py`; occ_* araçları
+  quadpatch.py'yi de bağlar. Not: GitHub'daki devkit testleri v0.43.1'den (t72, t84, t87,
+  t89 v0.44-0.47 davranışlarına göre bayat; yereldeki güncel testler yüklenmemişti).
+
+- **0.47.3:** Kullanıcı: "araya eğri attım ama daha kötü oldu; yuvarlakların faydası yok;
+  BlendCAD işaretçilerini kapatıp açabileyim". (1) **Köşe teğet düzlemleri**
+  (`fair.vertex_planes`, Telleri Düzgünleştir'de varsayılan açık): teğet birleşen iki
+  yamanın ortak kenar uçlarındaki köşede buluşan tellerin tutamaçları en uygun ortak düzleme
+  döndürülür (nokta / tutamaç boyu aynı, düz segment yönü sabit, düzlemi o belirler) ve bu
+  düğümler G2 düzgünleştirmede kilitlenir. Tampon: köşede üç tel ortak düzlemden 18-19°
+  sapıyordu → ortak kenarda 38° kırılma, gölgede koyu bant; ara eğri bunu çözemez.
+  (2) **Görünüm anahtarları** (`overlay.py`): Blender Overlays menüsünde BlendCAD bölümü —
+  İşaretçiler (kısıt simgeleri, uyarı halkaları, boolean / hata vurguları, hayalet fillet;
+  Blender Overlays kapalıysa da çizilmez) ve Tel kafes (gövdelerin tel eğrilerini gizler).
+  Yüzeyler formunda ve N panelinde de. (3) "Gövde kapalı değil" uyarısı artık açıklık
+  noktalarını halkayla işaretlemiyor (açık yüzeyde bütün sınır halkayla doluyordu).
+
+- **0.47.2:** Düzgünleştirilmiş tellerle tampon üst yaması (Hermite) katlanıyordu: ızgara
+  düzgündü (komşu normal uyumu ≥ 0,998) ama OCC yaklaşık uydurucusu U'da 33 yerine 14
+  kontrol noktasıyla "tamam" deyip salınıyordu; `_fit_grid` denetim sınırı (%0,2) bunu
+  yakalamıyor. `_fit_grid` artık önce tam kübik ara değerleme (35×35), sonra yaklaşık
+  uydurma. Tampon tellerinde eğrilik sıçraması 2366 / 19 / 2,4 → 0, tel sapması ≤ 5 mm.
+  occ_blend / occ_fold / occ_coons / occ_blend_ring kontrolleri geçti.
+
+- **0.47.1:** Tel kalitesi. (1) **Telleri Düzgünleştir** (`fair.py`, `curvemath.py`,
+  `blendcad.fair_curves`): düğüm noktaları yerinde kalır, yalnız tutamaçlar değişir; iki
+  çapa (açık uç, köşe > 3°, düz segment ucu, kısıtlı nokta) arasındaki zincire kiriş
+  parametreli kenetli kübik spline (C2 → G2) geçirilir, çapa tutamaçları aynen kalır.
+  Sapma sınırını (varsayılan zincir boyunun %1'i) aşan zincir atlanır; desen / yansıtma
+  kopyaları atlanır. (2) **Eğrilik tarağı** (`analysis._draw_comb`, sahne `blendcad_comb`):
+  gövdenin tel kafesinde ve seçili eğrilerde; zarf birleşimde kırılıyorsa eğrilik sıçrıyor.
+  Yüzeyler formunda ve N panelinde.
+
+- **0.47.0:** Yüzey seçenekleri (kullanıcı: "diğer yüzey oluşturucular nasıl başarılı, daha
+  fazla seçenek olmalı"). (1) Yeni yöntem **N-kenarlı** (`NSIDED`, `Builder._nsided`,
+  `nsided_normals`): Dolgu; komşusu olmayan her kenar, sınır eğrilerinden türetilen teğet
+  düzlemine G1 bağlanır (şerit `_make_ribbon(normal_fn=...)`). Köşe normali iki sınır
+  eğrisinin düzlemi (komşuya teğet kenara değen köşede komşunun normali), kenar boyunca iki
+  köşenin normali dönme-minimum çerçeveyle (çift yansıma) taşınıp harmanlanır. Ölçüm
+  (`küre üzerinde 5/6/7 kenarlı büyük çember yamaları`): Dolgu en çok %3,5 / %16 dışa
+  taşıyor, N-kenarlı %0,1–%3 (15–40 kat). Denenip bırakılanlar: Kato transfinite iç
+  noktaları (doğrusal şerit uzatması uzun kenarda noktaları yamanın dışına taşıyordu) ve
+  köşe çapraz türevlerinin doğrusal harmanı (kenar ortasında 4,3° sapma, yüzeyi içe
+  çekiyordu). Otomatik'te KULLANILMAZ: düzensiz tellerde (tampon köşesi; segment
+  birleşimlerinde eğrilik sıçraması) kenar düzlemleri de düzensiz, yüzey daha kıvrımlı
+  çıkıyor (ortanca eğrilik 1,7 → 4,5). (2) **Yüzey analizi** (`analysis.py`, sahne
+  `blendcad_analysis`): Zebra (yansıyan paralel şeritler; şerit sayısı / ekseni) ve
+  Eğrilik (ortalama eğrilik mavi–beyaz–kırmızı). GPU kaplaması, gövde malzemesine dokunmaz;
+  normaller gövdenin özel (OCC) normalleri. Yüzeyler formunda ve N panelinde.
+
+- **0.46.3:** Yüzeyler pürüzlü / lekeli gölgeleniyordu (kullanıcı: tampon köşesi, "belli belirsiz
+  pürüzlü, gölgelendirme orijinaldeki gibi değil"). İki sebep ölçüldü: (1) Hermite sınır
+  yüzeyinin ızgarası 8. dereceye kadar B-spline'a uyduruluyordu; uydurucu ızgara noktaları
+  arasında dalgalanıyordu (ortanca eğrilik 2,7 → kübikte 0,8, yüksek frekanslı eğrilik
+  0,36 → 0,23). `_fit_grid` artık en çok 3. derece. (2) 6 kenarlı yamanın teğet (G1) dolgusu
+  `BRepCheck_UnorientableShape` ile geçersiz sayılıp keskin birleşime düşüyordu (yamalar
+  arasında gölge kırığı); `_shape_fixed` ShapeFix_Shape ile onarıp kullanır (ortak kenar
+  ortası ≤ ~2°; üç yüzeyin buluştuğu köşede teğetlik geometrik olarak mümkün değil).
+
+- **0.46.2:** Yüzey oluşmuyordu (kullanıcı: "yüzey oluşturdum, uzun süredir hesap yapıyor ama
+  yüzey oluşmadı"): `apply_surface` yeni gövdede `core.rebuild` False dönünce gövdeyi siliyordu;
+  hesap 2,5 sn bekleme sınırını aşıp arka planda sürünce de False dönüyor — gövde silinip
+  sonuç atılıyordu. Şimdi hesap sürüyor / sıradaysa gövde kalır, sonuç gelince yazılır.
+  Ayrıca Mıknatıs tel uydurması noktaları taşımaz (eğriler arası bağ kopuyordu). Not: süre
+  sınırı (calc_budget) aşamalar arasında bakılır; tessellate tek parça olduğundan onu kesmez.
+
+- **0.46.1:** `blendcad_surf_wire` öğelerine sabit numara: 0.46.0'da POINTS başa eklenince
+  kayıtlı MAGNET (0) "Yüzeyde noktalar" okunuyordu.
+
+- **0.46.0:** Çizim metodu ve çizgi bağı (kullanıcı: "yeni eklediğim eğri özgür davranıyor;
+  kalıcı ve seçilebilir olsun"): Serbest / Yüzeyde noktalar / Mıknatıs tel / Tutamaçları uydur
+  eklenti tercihinde kalıcı; çizime başlarken sorulur, Shift+F9 / yakalama çubuğu / şerit
+  Seçenekler / N paneli / Tercihler'den değişir. Yüzey açıkken çizilen çizgi modele bağlanır
+  (`st["surf"]`), noktaları dahil yüzeye çekilir; spline'ın ara noktaları artık engel değil.
+
+- **0.45.1:** Yüzeyde tel düzeltmeleri (kullanıcı: "ilk eğri izdüşümsel tam istediğim gibi ama
+  devam ettirdiğim diğer eğriler yüzeyden ayrılabiliyor"; "seçeneği panelde göremedim"): devam
+  eden teğet yaylar da tele dahil (önce yalnız "curve" parçaları), yüzeyde duran parçaya
+  dokunulmaz; seçenek yakalama çubuğunda
+  (Mıknatıs / Uydur) ve şeridin Seçenekler grubunda (Mıknatıs tel).
+
+- **0.45.0:** Yüzeyde tel (kullanıcı: "yüzey mıknatıs, eğri ona yapışmış tel, tutamaçlar tele iple
+  bağlı kopçalar"; iki yöntem de seçilebilir): Yüzey açıkken tutamaçlar yüzeye yapışmaz.
+  `blendcad_surf_wire` / Shift+F9: Mıknatıs tel (kopçalar yerinde, tel yüzeye izdüşürülmüş
+  çizilir, Bitir'de uydurulur) ya da Tutamaçları uydur (bırakınca tutamaçlar teli yüzeye
+  oturtur). `handles.surface_fit`, `fit_cubic`. Test t92.
+
+- **0.44.0:** Çöz / Dissolve Vertices (kullanıcı: "vertex (kontrol noktası) silme ekleyelim ama
+  Dissolve Vertices şeklinde olsun"): Seç'te Ctrl+X / Del ya da sağ tık "Nokta: Çöz", Sil aracında
+  çizgi noktasına tık. Düğüm silinir, iki yanı biçimi koruyan tek kübik olur (`handles.dissolve`).
+  Test t91.
+
+- **0.43.4:** Yeniden başlatınca da çekirdek açılmıyordu: **STEPper Reborn** eklentisi kendi
+  OCP 7.9.3.1 wheel'ini `extensions/.local`'a kurup açılışta BlendCAD'den önce yüklüyor (v0.43.2'de
+  "yarım kopya" diye silinen klasör buydu; Blender yeniden kurdu). v0.43.2'nin
+  `_drop_foreign_ocp`'si bu çalışan OCP'yi `sys.modules`'tan atıyordu; BlendCAD kendi kopyasını
+  açmaya çalışınca pybind11 "already registered". Şimdi süreçte açık OCP (hangi eklentiden olursa
+  olsun) kullanılır ve OCP modülleri artık hiç atılmaz (düşen OCP aynı oturumda geri
+  getirilemiyor: alt modüller `sys.modules`'ta yeniden kurulmuyor). Takas yalnız kendi klasörümüz açıksa ertelenir (`cleanup_old_sites` artık
+  başka eklentinin OCP'si açıkken de takası yapar). Test t90 (G, H).
+
+- **0.43.3:** Kur, açık çekirdeğin üstüne yazıp klasörü bozuyordu (kullanıcı günlüğü: pip
+  `--upgrade` eski `site-ocp79`'u silerken `WinError 5` — DLL'ler Blender'da yüklü; bir DLL ve
+  OCP alt klasörleri silinmiş, yedek paket vtk / matplotlib / numpy'yi de yığmıştı). Çekirdek bu
+  oturumda bir kez açılıp `sys.modules`'dan düşünce yeniden içe aktarma pybind11 "already
+  registered" veriyor, panel "kurulu değil" deyip Kur'u gösteriyordu. Şimdi: pip her denemede boş
+  `site-ocp79.new`'e kurar, bitince takas edilir; OCP bu süreçte yüklüyse takas Blender yeniden
+  açılınca `cleanup_old_sites`'ta (OCP'den önce) yapılır. "already registered" → "Blender'ı
+  yeniden başlat" + ilk hata. Test t90.
+
+- **0.43.2:** Çekirdek kuruluyor ama yüklenmiyordu (kullanıcı: "çekirdeği kurma işlemi
+  gerçekleşmiyor bir türlü"): pip `site-ocp79`'a sorunsuz kuruyordu, ama Blender'ın
+  `extensions/.local/lib/python3.13/site-packages` klasöründe yarım kalmış bir OCP 7.9.3.1
+  (`.libs` DLL klasörü silinmiş, pyd kalmış) `sys.path`'te önce geldiği için "DLL load failed
+  while importing OCP" veriyordu. `ensure_path` artık klasörümüzü `sys.path` başına koyar,
+  `_drop_foreign_ocp` başka yerden yüklenmiş OCP'yi önbellekten atar.
 
 - **0.43.1:** "Çekirdeği kur" geri bildirimi (kullanıcı: "kur diyorum ama hiçbir şey olmuyor"):
   kurulum arka planda başlıyordu ama şeritteki Çekirdek penceresi ilerlemeyi / sonucu / hatayı

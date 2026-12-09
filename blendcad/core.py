@@ -48,10 +48,18 @@ class BLENDCAD_SegRef(bpy.types.PropertyGroup):
 
 
 METHOD_ITEMS = [
-    ("AUTO", "Otomatik", "Düzlemselse Düzlem, 4 kenarlıysa Coons, değilse Dolgu"),
+    ("AUTO", "Otomatik", "Düzlemselse Düzlem, 4 kenarlıysa Coons / sınır yüzeyi; 3, 5, 6... "
+     "kenarlıysa Alias gibi dörtgen yamalar (kenar ortaları + merkez, aralarında teğet). "
+     "Sivri köşeli üçgen tek dörtgen (tepesi noktaya inmiş) kalır; dörtgenlere iyi "
+     "bölünmeyen (içbükey / dallı) döngü Dolgu olur ve araya eğri çizip bölmen önerilir"),
     ("PLANE", "Düzlem", "Gerçek düzlem yüzü (döngü düzlemsel olmalı)"),
     ("COONS", "Coons", "4 kenarlı döngüde karşılıklı eğriler arası loft benzeri geçiş"),
     ("FILL", "Dolgu", "Her sayıda kenar için gergin zar benzeri yüzey"),
+    ("QUAD", "Dörtgen yamalar", "Alias / sınıf-A modelleyiciler gibi: N kenarlı döngü N tane "
+     "4 kenarlı yamaya bölünür (her kenarın ortası ile döngünün merkezi arasına kol eğrileri). "
+     "Alt yamalar kollar boyunca teğet (G1), dış kenarlarda sınır eğrilerinin eğimini izler; "
+     "kubbe / köşe biçimleri balon gibi şişmeden dolar. Otomatik'ten farkı: sivri köşeli "
+     "üçgende ve dar açılı bölmede de böler (yalnız alt yama katlanırsa hata verir)"),
     ("NSIDED", "N-kenarlı", "Dolgu; her kenar, sınır eğrilerinden türetilen teğet düzlemine "
      "teğet bağlanır (köşede iki eğrinin düzlemi, kenar boyunca yumuşak geçiş). Kenarlardan "
      "eğimle ayrılır, kubbe / çanak biçimleri sarkmadan dolar. Tellerin eğriliği düzgün "
