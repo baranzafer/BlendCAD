@@ -96,6 +96,13 @@ for n, lat in ((3, 25), (5, 20), (6, 20), (7, 30)):
         de, dn = sphere_err(built[0])
         row[m] = (de, dn)
         print(f"   {n} kenar {m:6s} {info[0][:34]:34s} %{de * 100:6.3f}  {dn:5.2f}°  {dt:.2f} sn")
+    # tek yamalı gövde: bütün alt yamalar gövdede (v0.48.0: "Tek yüzey" kısa yolu yalnız
+    # ilk alt yüzü alıyordu)
+    p = {"idx": 0, "name": "k", "chain": ch, "sides": [[s] for s in ch], "method": "AUTO"}
+    built, _i = build([p])
+    shape, _s = g.assemble([built[0]], [], 1e-6, False)
+    check(len(g._sub_faces(shape)) == n, f"{n} kenar: tek yamalı gövdede {n} alt yüz "
+          f"({len(g._sub_faces(shape))})")
     check(info is not None and row["AUTO"][0] < 0.015 and row["AUTO"][1] < 2.5,
           f"{n} kenar: dörtgen yamalar küreye yakın (%{row['AUTO'][0] * 100:.2f}, "
           f"{row['AUTO'][1]:.2f}°)")

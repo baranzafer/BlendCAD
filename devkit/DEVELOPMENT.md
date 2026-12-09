@@ -2119,7 +2119,8 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   yama aynı normal fonksiyonunu kullanır (G1 yapı gereği), dış kenarda komşu varsa (Teğet)
   komşunun / şeridin düzlemi, yoksa sınır eğrilerinden türetilen düzlem (`QUAD_FREE_PLANES`).
   Sonuç alt yüzlerin bileşiği (TopoDS_Compound); `_face_normal` / `_filling` destek kenarı /
-  `shape_folded` bunu tanır (`_face_near`, kutu ön elemeli, önbellekli). Komşu yamayla T
+  `shape_folded` bunu tanır (`_face_near`, kutu ön elemeli, önbellekli); `assemble`'ın
+  "Tek yüzey" kısa yolu yalnız gerçek yüzde (bileşikte ilk alt yüzü alıyordu). Komşu yamayla T
   birleşimi dikişte kesilip kapanır (kubbe + duvarlar modeli Kapalı katı). (2) Ölçüm
   (`occ_quad_check.py`, küre üzerinde 3-7 kenarlı büyük çember yamaları): küreden sapma
   %0,4–1, normal ≤ 1,7°; Dolgu %25–63 / 19–34°, N-kenarlı %7–31 / 7–21°. Kubbe + duvar

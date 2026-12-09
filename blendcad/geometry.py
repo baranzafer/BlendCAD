@@ -1565,7 +1565,7 @@ def assemble(faces, mirrors, sew_tol, make_solid):
         trsf.SetMirror(gp_Ax2(_pnt(origin), gp_Dir(*normal)))
         parts += [BRepBuilderAPI_Transform(p, trsf, True).Shape() for p in parts]
 
-    if len(faces) == 1 and len(parts) == 1:
+    if len(faces) == 1 and len(parts) == 1 and faces[0].ShapeType() == TopAbs_FACE:
         exp = TopExp_Explorer(base, TopAbs_FACE)
         return exp.Current(), "Tek yüzey"
 
