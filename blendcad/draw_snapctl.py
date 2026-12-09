@@ -23,6 +23,8 @@ SNAP_CHIPS = (
     ("grid", "Izgara", "I", "Izgara yakalaması"),
     ("surf", "Yüzey", "F9", "Yüzeyde çiz (AutoGrid): model üstünde nokta yüzeye, köşe ve "
                             "kenarlara yapışır"),
+    ("wire", "Metot", "S+F9", "Çizim metodu (tık / Shift+F9: menü): Serbest · Yüzeyde noktalar · "
+                              "Mıknatıs tel · Tutamaçları uydur — seçim kalıcıdır"),
     ("all", "Yakalama", "F8", "Bütün yakalamalar (Ctrl basılıyken geçici kapalı)"),
 )
 SNAP_KEYS = {"F5": "pts", "F6": "edges", "F7": "guides", "F8": "all", "F9": "surf"}
@@ -55,6 +57,8 @@ class SnapCtlMixin:
                 setattr(self, "grid_on" if ident == "grid" else "snap_" + ident, bool(v))
 
     def _snap_state(self, ident):
+        if ident == "wire":                     # v0.45.1: Yüzey açıkken etkin
+            return bool(getattr(self, "snap_surf", False))
         if ident == "all":
             return bool(self.snap_on)
         if ident == "grid":
@@ -83,6 +87,14 @@ class SnapCtlMixin:
             msg += " (Yakalama F8 ile kapalı: hepsi devre dışı)"
         return msg
 
+    def _surf_method_menu(self, context):
+        """v0.46.0: Shift+F9 / çubuk düğmesi — çizim metodu menüsü (yüzey ilişkisi)."""
+        try:
+            bpy.ops.wm.call_menu(name="BLENDCAD_MT_surf_method")
+        except Exception as e:
+            return f"Çizim metodu menüsü açılamadı: {e}"
+        return "Çizim metodu seç: Serbest · Yüzeyde noktalar · Mıknatıs tel · Tutamaçları uydur"
+
     def _grid_show_toggle(self, context):
         """v0.42.0: Alt+I — imleç ızgarasını (ve yüzey ızgarasını) göster / gizle."""
         sc = context.scene
@@ -109,6 +121,10 @@ class SnapCtlMixin:
         """F5–F8 (ve sürüklerken I): yakalama türlerini aç / kapa. İşlendiyse True."""
         if event.value != "PRESS" or event.ctrl or event.alt:
             return False
+        if event.type == "F9" and event.shift:      # v0.45.0: yüzeyde tel yöntemi
+            self._status(context, self._surf_method_menu(context))
+            self.area.tag_redraw()
+            return True
         ident = SNAP_KEYS.get(event.type)
         if ident is None and event.type == "I" and self.sk_drag is not None and \
                 not self.typed[self.field]:
@@ -165,7 +181,10 @@ class SnapCtlMixin:
         if hit is None or event.type != "LEFTMOUSE":
             return False
         if press:
-            self._status(context, self._snap_toggle(context, hit))
+            if hit == "wire":
+                self._status(context, self._surf_method_menu(context))
+            else:
+                self._status(context, self._snap_toggle(context, hit))
             self._refresh(context)
         return True
 
@@ -183,8 +202,11 @@ class SnapCtlMixin:
                 col = COL_CHIP_HOV if not on else (0.33, 0.55, 0.85, 0.95)
             _rect(x0, y0, x1, y1, col)
             name = NAMES[ident]
+            if ident == "wire":                 # v0.46.0: seçili çizim metodu
+                from .draw_surface import SHORT, method_current
+                name = SHORT.get(method_current(bpy.context), "Metot")
             key = next(k for i, _n, k, _t in SNAP_CHIPS if i == ident)
-            txt_col = COL_TEXT if (on and (master or ident in ("all", "surf"))) else COL_CHIP_DIM
+            txt_col = COL_TEXT if (on and (master or ident in ("all", "surf", "wire")))                 else COL_CHIP_DIM
             _text(x0 + 6 * s, y0 + 6 * s, name, txt_col, int(11 * s))
             _text(x1 - (8 + 7 * len(key)) * s, y0 + 6 * s, key, COL_CHIP_DIM, int(10 * s))
         items = self._sbar_items()

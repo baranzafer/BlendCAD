@@ -52,6 +52,10 @@ METHOD_ITEMS = [
     ("PLANE", "Düzlem", "Gerçek düzlem yüzü (döngü düzlemsel olmalı)"),
     ("COONS", "Coons", "4 kenarlı döngüde karşılıklı eğriler arası loft benzeri geçiş"),
     ("FILL", "Dolgu", "Her sayıda kenar için gergin zar benzeri yüzey"),
+    ("NSIDED", "N-kenarlı", "Dolgu; her kenar, sınır eğrilerinden türetilen teğet düzlemine "
+     "teğet bağlanır (köşede iki eğrinin düzlemi, kenar boyunca yumuşak geçiş). Kenarlardan "
+     "eğimle ayrılır, kubbe / çanak biçimleri sarkmadan dolar. Tellerin eğriliği düzgün "
+     "olmalı: düzensiz tellerde yüzey de kıvrımlanır"),
 ]
 
 

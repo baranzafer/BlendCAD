@@ -305,6 +305,20 @@ def surfaces(ui, ctx):
     if p.surface_blend == "TANGENT" or any(pt.blend == "TANGENT" for pt in p.patches):
         ui.prop(p, "tangent_weight", "Teğet ağırlığı")
     ui.prop(p, "make_solid", style="check")
+    sc = ctx.scene                                          # v0.47.0: yüzey analizi
+    with ui.row(1, 2):                                      # v0.47.3: görünüm anahtarları
+        ui.prop(sc, "blendcad_show_markers", "İşaretçiler", style="toggle")
+        ui.prop(sc, "blendcad_show_wires", "Tel kafes", style="toggle")
+    ui.prop(sc, "blendcad_analysis", "Analiz", style="seg")
+    if sc.blendcad_analysis == "ZEBRA":
+        with ui.row(1, 2):
+            ui.prop(sc, "blendcad_zebra_count", "Şerit")
+            ui.prop(sc, "blendcad_zebra_axis", "Yön", style="seg")
+    with ui.row(1, 2):                                      # v0.47.1: tel kalitesi
+        ui.prop(sc, "blendcad_comb", "Eğrilik tarağı", style="toggle")
+        with ui.enabled(sc.blendcad_comb):
+            ui.prop(sc, "blendcad_comb_scale", "Ölçek")
+    ui.button("Telleri düzgünleştir (G2)", lambda: ra.call("blendcad.fair_curves", scope="BODY"))
     ui.section(f"Yüzeyler ({len(p.patches)})")
 
     def cells(u, it, i):
@@ -496,6 +510,10 @@ def settings(ui, ctx):
     if hasattr(sc, "blendcad_autogrid"):
         ui.prop(sc, "blendcad_autogrid", style="check")
         ui.label("F9: model üstünde yüzeyde çiz, köşe / kenarlara yapış (AutoGrid)", "dim")
+        if hasattr(sc, "blendcad_surf_wire"):
+            ui.prop(sc, "blendcad_surf_wire")
+            ui.label("Shift+F9: Mıknatıs tel ⇄ Tutamaçları uydur (tutamaçlar yüzeye "
+                     "yapışmaz)", "dim")
     if hasattr(sc, "blendcad_orient"):
         ui.section("Pivot")
         ui.prop(sc, "blendcad_orient")

@@ -460,7 +460,9 @@ def _draw_notify():
 
 def _draw_repair_markers(p, ctx, region, s):
     """Yüzey onarımı bekliyorsa sorun noktalarında halka."""
-    from . import health, repair
+    from . import health, overlay, repair
+    if not overlay.markers_visible(ctx):
+        return
     pts = repair.marker_points() + [("H" + lv, q) for lv, q in health.marker_points()]
     if not pts or ctx.region_data is None:
         return

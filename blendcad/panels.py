@@ -280,6 +280,9 @@ class BLENDCAD_PT_select(_Sub, bpy.types.Panel):
                 box.prop(context.scene, "blendcad_snap_radius")
             if hasattr(context.scene, "blendcad_autogrid"):
                 box.prop(context.scene, "blendcad_autogrid")
+                from .draw_surface import METHOD_NAMES, method_current
+                box.menu("BLENDCAD_MT_surf_method", icon="SNAP_FACE",
+                         text="Çizim metodu: " + METHOD_NAMES[method_current(context)])
             if hasattr(context.scene, "blendcad_orient"):
                 box.prop(context.scene, "blendcad_orient")
             if hasattr(context.scene, "blendcad_drag_relative"):
@@ -431,6 +434,21 @@ class BLENDCAD_PT_surfaces(_Sub, bpy.types.Panel):
                 pt.blend == "TANGENT" for pt in p.patches):
             layout.prop(p, "tangent_weight", slider=True)
         layout.prop(p, "make_solid")
+        sc = context.scene                                  # v0.47.0: yüzey analizi
+        row = layout.row(align=True)                        # v0.47.3: görünüm anahtarları
+        row.prop(sc, "blendcad_show_markers", text="İşaretçiler", toggle=True)
+        row.prop(sc, "blendcad_show_wires", text="Tel kafes", toggle=True)
+        layout.prop(sc, "blendcad_analysis", expand=True)
+        if sc.blendcad_analysis == "ZEBRA":
+            row = layout.row(align=True)
+            row.prop(sc, "blendcad_zebra_count")
+            row.prop(sc, "blendcad_zebra_axis", text="")
+        row = layout.row(align=True)                        # v0.47.1: tel kalitesi
+        row.prop(sc, "blendcad_comb", toggle=True)
+        sub = row.row(align=True)
+        sub.active = sc.blendcad_comb
+        sub.prop(sc, "blendcad_comb_scale", text="Ölçek")
+        layout.operator("blendcad.fair_curves", icon="SMOOTHCURVE").scope = "BODY"
 
 
 # ================================================================ simetri

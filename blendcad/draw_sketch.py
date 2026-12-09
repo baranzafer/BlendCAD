@@ -355,11 +355,20 @@ class SketchMixin:
         att, self.attach_pts = list(getattr(self, "attach_pts", None) or ()), []
         if not segs:
             return
+        mode = self._surf_wire_mode()
+        bound = None
+        if mode is not None:                      # v0.46.0: yüzey açıkken çizgi modele bağlanır
+            bound = self._surf_find_obj(context, segs)
+        if mode == "FIT" and bound:               # v0.45.0: yeni çizgi de yüzeye oturur
+            segs = list(segs)
+            self._surf_fit_segs(context, segs, bound=bound)
         nodes = [segs[0]["p"][0]] + [sg["p"][3] for sg in segs]
         att = [q for q in att if any(float(np.linalg.norm(np.asarray(n_, dtype=np.float64) - q))
                                      <= 1e-9 * (1.0 + float(np.abs(q).max())) for n_ in nodes)]
         self.sketch.append({"segs": segs, "cyclic": cyclic, "node_ids": node_ids,
                             "start_tan": start_tan})
+        if mode is not None:
+            self.sketch[-1]["surf"] = bound or False
         if att:
             self.sketch[-1]["attach"] = att
         if cyclic:
@@ -422,6 +431,11 @@ class SketchMixin:
         self._finalize_stage()
         if self.segs:
             self._commit(context)
+        if self._surf_wire_mode() == "MAGNET":    # v0.45.0: kaydedilen tel yüzeye oturur
+            for st in self.sketch:
+                segs = list(st["segs"])
+                if self._surf_fit_segs(context, segs, bound=self._surf_stroke_obj(context, st)):
+                    st["segs"] = segs
         strokes, self.sketch = self.sketch, []
         points = list(getattr(self, "sk_points", None) or ())
         self.sk_hover = self.sk_drag = None

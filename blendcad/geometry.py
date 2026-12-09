@@ -438,6 +438,28 @@ def _fix_face(face):
         return face
 
 
+def _shape_fixed(res):
+    """v0.46.3: geçersiz çıkan dolgu yüzünü (teğet kısıtlı 6 kenarlı tampon yaması:
+    BRepCheck_UnorientableShape) ShapeFix_Shape ile onarmayı dener. (yüz, etiket) | None.
+    Önce bu yüz atılıp keskin birleşime düşülüyordu: yamalar arasında gölge kırığı."""
+    fx_cls = _optional("OCP.ShapeFix", "ShapeFix_Shape")
+    if fx_cls is None:
+        return None
+    try:
+        fx = fx_cls(res[0])
+        fx.Perform()
+        exp = TopExp_Explorer(fx.Shape(), TopAbs_FACE)
+        if not exp.More():
+            return None
+        face = _FACE_CAST(exp.Current())
+        exp.Next()
+        if exp.More() or not face_usable(face):
+            return None
+        return face, res[1]
+    except Exception:
+        return None
+
+
 _BRepToolsUV = _optional("OCP.BRepTools", "BRepTools")
 
 
@@ -553,13 +575,13 @@ class Builder:
 
     def face(self, chain, sides, method, preview, blend="SHARP", holes=None, weight=1.0):
         ekeys = [_ekey(s["p"]) for s in chain]
-        key = (tuple(ekeys), method, preview if method == "FILL" else False)
-        weight = float(weight) if blend in BLEND_SEEDED and method in ("AUTO", "FILL") and \
-            weight else 1.0
+        key = (tuple(ekeys), method, preview if method in ("FILL", "NSIDED") else False)
+        weight = float(weight) if blend in BLEND_SEEDED and \
+            method in ("AUTO", "FILL", "NSIDED") and weight else 1.0
         if holes:
             return self._holed(chain, holes, ekeys, key)
         nbrs = []                    # [(segment, (komşu yüz, anahtarı))] — kaynaşma kısıtları
-        if blend in BLEND_LABELS and method in ("AUTO", "FILL") and \
+        if blend in BLEND_LABELS and method in ("AUTO", "FILL", "NSIDED") and \
                 _blend_order(blend) is not None:
             seen = set()
             for s, k in zip(chain, ekeys):
@@ -606,6 +628,18 @@ class Builder:
                 res = None
             if res is None and method == "PLANE":
                 raise CadError("Döngü düzlemsel değil")
+        if res is None and method == "NSIDED":
+            # v0.47.0: N-kenarlı yama: serbest kenarlar sınır eğrilerinin teğet düzlemine G1.
+            # Otomatik'te kullanılmaz: düzensiz tellerde (tampon köşesi) yüzeyi kıvrımlı
+            # yapıyordu (ortanca eğrilik 1,7 → 4,5); temiz tellerde (küre) 15-40 kat doğru.
+            try:
+                res = self._nsided(chain, sides, preview, nbrs, blend)
+                if not face_usable(res[0]):
+                    res = _shape_fixed(res)
+            except CadError:
+                res = None
+            if res is None:
+                raise CadError("N-kenarlı yama kurulamadı; Otomatik veya Dolgu dene")
         if res is None and blend in BLEND_SEEDED and len(sides) in (3, 4) and \
                 (nbrs or weight != 1.0):
             # Hermite-Coons sınır yüzeyi: komşulara teğet, teğet ağırlığıyla
@@ -620,7 +654,7 @@ class Builder:
             try:
                 res = self._filling(chain, preview, nbrs, blend, sides=sides)
                 if not face_usable(res[0]):
-                    res = None
+                    res = _shape_fixed(res)
             except CadError:
                 res = None
             if res is None:
@@ -659,8 +693,8 @@ class Builder:
 
     def _sharp(self, chain, sides, method, preview):
         """Yamanın keskin (kaynaşmasız) hâli; kayıt yapmaz (teğet şeridi için)."""
-        key = (tuple(_ekey(s["p"]) for s in chain), method, preview if method == "FILL"
-               else False)
+        key = (tuple(_ekey(s["p"]) for s in chain), method,
+               preview if method in ("FILL", "NSIDED") else False)
         hit = self._get("faces", key)
         if hit is None:
             hit = self._make(chain, sides, method, preview)
@@ -891,6 +925,64 @@ class Builder:
         if n_cons:
             label += f" · {n_cons} kenarda {BLEND_LABELS[blend]}"
         return _FACE_CAST(exp.Current()), label
+
+    def _nsided(self, chain, sides, preview, nbrs=(), blend=None):
+        """N-kenarlı yama (v0.47.0): Dolgu; komşusu olmayan (serbest) kenarlar sınır
+        eğrilerinden türetilen teğet düzlemine teğet (G1) bağlanır, komşusu olanlar
+        komşuya (yüzey birleşimi teğetse)."""
+        cons = list(nbrs or ()) if blend in BLEND_LABELS else []
+        sup = {_ekey(s["p"]): own[0] for s, own in cons}
+
+        def corner_fn(sd, i):
+            # köşe i: kenar i'nin ilk ve kenar i-1'in son segmenti; komşusu olan varsa onun
+            # normali (köşenin biraz içinden: uç komşunun tekil noktası olabilir)
+            for sg, t in ((sd[i][0], 2e-3), (sd[i - 1][-1], 1.0 - 2e-3)):
+                f = sup.get(_ekey(sg["p"]))
+                if f is None:
+                    continue
+                try:
+                    nv = _face_normal(_FACE_CAST(f), _bez(_np(_cubic(_np(sg["p"]))), t))
+                except Exception:
+                    nv = None
+                if nv is not None:
+                    return nv
+            return None
+        try:
+            got = nsided_normals(sides, corner_fn)
+        except Exception as e:
+            raise CadError(f"N-kenarlı yama hesaplanamadı: {e}")
+        if got is None:
+            raise CadError("N-kenarlı yamanın kenar normalleri bulunamadı")
+        sd, C, normal = got
+        have = set(sup)
+        by_key = {_ekey(s["p"]): s for s in chain}
+        n_free = 0
+        for i, side in enumerate(sd):
+            for k, sg in enumerate(side):
+                key = _ekey(sg["p"])
+                if key in have or key not in by_key:
+                    continue
+                t0, t1 = float(C[i].t[k]), float(C[i].t[k + 1])
+
+                def nfn(t, _c, t0=t0, t1=t1, i=i):
+                    return normal(i, t0 + (t1 - t0) * t)
+                try:
+                    rib = _make_ribbon((), sg["p"], normal_fn=nfn)
+                except Exception:
+                    rib = None
+                if rib is None:
+                    continue
+                have.add(key)
+                cons.append((by_key[key], (rib, ("nsided", key))))
+                n_free += 1
+        if not n_free:
+            raise CadError("N-kenarlı yamanın kenar teğetleri bulunamadı")
+        face, _label = self._filling(chain, preview, cons,
+                                     blend if blend in BLEND_LABELS else "TANGENT_FREE")
+        label = f"N-kenarlı ({len(sides)})"
+        if len(cons) > n_free:
+            label += f" · {len(cons) - n_free} kenarda {BLEND_LABELS[blend]}"
+        return face, label
 
     # ------------------------------------------------------------ Hermite-Coons (v0.24.0)
 
@@ -1281,6 +1373,147 @@ def _bez_d(P, t):
     return 3 * (m * m * (P[1] - P[0]) + 2 * m * t * (P[2] - P[1]) + t * t * (P[3] - P[2]))
 
 
+# ---------------------------------------------------------------- N-kenarlı yama (v0.47.0)
+# Dolgu serbest kenarda yalnız kenar konumunu bilir; yüzeyin kenardan hangi eğimle ayrılacağı
+# plakaya kalır. N-kenarlı yamada her serbest kenarın teğet düzlemi sınır eğrilerinden
+# türetilir ve Dolgu o kenara bu düzlemde teğet (G1) bağlanır. Köşede normal kesindir (iki
+# sınır eğrisinin düzlemi); kenar boyunca iki köşenin normali dönme-minimum çerçeveyle
+# (çift yansıma, Wang 2008) taşınıp yumuşakça harmanlanır. Küredeki büyük çember yayında bu
+# taşıma tam doğrudur. (İlk deneme: köşe çapraz türevlerini doğrusal harmanlamak kenar
+# ortasında 4,3° sapıyor, yüzeyi içe çekiyordu.)
+NSIDED_SAMPLES = 33       # kenar başına taşıma örneği
+NSIDED_FLAT = 0.05        # köşede iki eğri bu sinüsten paralelse köşe normali tanımsız
+
+
+class _SideCurve:
+    """Döngü yönünde sıralı bir kenar (segment zinciri): t ∈ [0, 1] yay uzunluğuyla."""
+
+    def __init__(self, side):
+        self.P = [_np(_cubic(_np(sg["p"]))) for sg in side]
+        L = []
+        for P in self.P:
+            S = np.array([_bez(P, t) for t in np.linspace(0.0, 1.0, 9)])
+            L.append(float(np.sum(np.linalg.norm(np.diff(S, axis=0), axis=1))))
+        self.length = sum(L)
+        tot = max(self.length, 1e-300)
+        self.t = np.concatenate([[0.0], np.cumsum(L) / tot])
+        self.t[-1] = 1.0
+
+    def _seg(self, t):
+        t = min(max(float(t), 0.0), 1.0)
+        k = min(int(np.searchsorted(self.t, t, side="right")) - 1, len(self.P) - 1)
+        w = max(self.t[k + 1] - self.t[k], 1e-300)
+        return k, min(max((t - self.t[k]) / w, 0.0), 1.0), w
+
+    def value(self, t):
+        k, tt, _w = self._seg(t)
+        return _bez(self.P[k], tt)
+
+    def deriv(self, t):
+        k, tt, w = self._seg(t)
+        return _bez_d(self.P[k], tt) / w
+
+
+def _rmf(X, T, r0):
+    """Dönme-minimum çerçeve: r0 vektörü X noktaları / T teğetleri boyunca taşınır."""
+    out = [r0]
+    r = r0
+    for k in range(len(X) - 1):
+        v1 = X[k + 1] - X[k]
+        c1 = float(np.dot(v1, v1))
+        if c1 < 1e-30:
+            out.append(r)
+            continue
+        rl = r - (2.0 / c1) * float(np.dot(v1, r)) * v1
+        tl = T[k] - (2.0 / c1) * float(np.dot(v1, T[k])) * v1
+        v2 = T[k + 1] - tl
+        c2 = float(np.dot(v2, v2))
+        r = rl - (2.0 / c2) * float(np.dot(v2, rl)) * v2 if c2 > 1e-30 else rl
+        out.append(r)
+    return out
+
+
+def nsided_normals(sides, corner_fn=None):
+    """N kenarlı döngünün kenarlarında sınır eğrilerinden türetilen yüzey normalleri.
+    (sd, eğriler, f) | None: sd döngü yönünde sıralı kenarlar, f(i, s) i. kenarın s'deki
+    noktasında birim normal (bütün kenarlarda aynı yana bakar). corner_fn(sd, i): köşe i'de
+    (kenar i başı) komşu yüzün normali | None — varsa köşe normali odur (komşuya teğet
+    kenarla serbest kenar köşede çelişmesin)."""
+    sd = _loop_sides(sides)
+    n = len(sd)
+    if n < 3:
+        return None
+    C = [_SideCurve(s) for s in sd]
+    if any(c.length < 1e-12 for c in C):
+        return None
+    S = np.array([c.value(t) for c in C for t in np.linspace(0.0, 1.0, 9)])
+    o = S.mean(axis=0)
+    ref = np.zeros(3)                                 # döngünün alan vektörü: genel yön
+    for k in range(len(S)):
+        ref += np.cross(S[k] - o, S[(k + 1) % len(S)] - o)
+    if np.linalg.norm(ref) < 1e-30:
+        return None
+    ref /= np.linalg.norm(ref)
+
+    def unit(v):
+        ln = float(np.linalg.norm(v))
+        return v / ln if ln > 1e-30 else None
+
+    cn = []                                           # köşe i: kenar i-1 sonu, kenar i başı
+    for i in range(n):
+        fixed = corner_fn(sd, i) if corner_fn is not None else None
+        if fixed is not None and unit(np.asarray(fixed, dtype=np.float64)) is not None:
+            m = unit(np.asarray(fixed, dtype=np.float64))
+            cn.append(m if float(np.dot(m, ref)) >= 0 else -m)
+            continue
+        a, b = unit(C[i].deriv(0.0)), unit(-C[(i - 1) % n].deriv(1.0))
+        m = None if a is None or b is None else np.cross(a, b)
+        if m is None or np.linalg.norm(m) < NSIDED_FLAT:
+            cn.append(None)
+            continue
+        m = m / np.linalg.norm(m)
+        cn.append(m if float(np.dot(m, ref)) >= 0 else -m)
+    ts = np.linspace(0.0, 1.0, NSIDED_SAMPLES)
+    tables = []
+    for i in range(n):
+        X = np.array([C[i].value(t) for t in ts])
+        T = [unit(C[i].deriv(t)) for t in ts]
+        if any(t is None for t in T):
+            return None
+        n0, n1 = cn[i], cn[(i + 1) % n]
+        if n0 is None and n1 is None:
+            n0 = ref - float(np.dot(ref, T[0])) * T[0]
+            n0 = unit(n0)
+            if n0 is None:
+                return None
+        fw = _rmf(X, T, n0) if n0 is not None else None
+        bw = _rmf(X[::-1], [-t for t in T[::-1]], n1)[::-1] if n1 is not None else None
+        rows = []
+        for k, t in enumerate(ts):
+            h = t * t * (3.0 - 2.0 * t)
+            if fw is None:
+                v = bw[k]
+            elif bw is None:
+                v = fw[k]
+            else:
+                v = (1.0 - h) * fw[k] + h * bw[k]
+            v = v - float(np.dot(v, T[k])) * T[k]
+            v = unit(v)
+            if v is None:
+                return None
+            rows.append(v)
+        tables.append(np.array(rows))
+
+    def normal(i, s):
+        s = min(max(float(s), 0.0), 1.0)
+        x = s * (NSIDED_SAMPLES - 1)
+        k = min(int(x), NSIDED_SAMPLES - 2)
+        f = x - k
+        v = (1.0 - f) * tables[i][k] + f * tables[i][k + 1]
+        return v / max(float(np.linalg.norm(v)), 1e-300)
+    return sd, C, normal
+
+
 _SA_CACHE = {}
 
 
@@ -1304,9 +1537,10 @@ def _face_normal(face, p):
     return -n if face.Orientation() == TopAbs_REVERSED else n
 
 
-def _make_ribbon(faces, pts, n_samples=17):
+def _make_ribbon(faces, pts, n_samples=17, normal_fn=None):
     """Teğet şeridi yüzü: kenar eğrisi C(t) ile C(t) + w·D(t) arası doğrusal yüzey;
-    D, iki yüzün ortalama normaline ve kenar teğetine dik. | None"""
+    D, iki yüzün ortalama normaline ve kenar teğetine dik. | None
+    normal_fn(t, c) verilirse normal yüzlerden değil ondan alınır (N-kenarlı yama)."""
     P = _np(_cubic(_np(pts)))
     ts = np.linspace(0.0, 1.0, n_samples)
     C = np.array([_bez(P, t) for t in ts])
@@ -1317,7 +1551,7 @@ def _make_ribbon(faces, pts, n_samples=17):
     R = []
     prev = None
     for t, c in zip(ts, C):
-        ns = [_face_normal(f, c) for f in faces]
+        ns = [normal_fn(t, c)] if normal_fn is not None else [_face_normal(f, c) for f in faces]
         ns = [n / np.linalg.norm(n) for n in ns if n is not None and np.linalg.norm(n) > 1e-12]
         if not ns:
             return None
@@ -1354,7 +1588,7 @@ def _fit_grid(arr, G, size):
     """Izgaradan B-spline yüzeyi. OCC'nin yaklaşık uydurucusu sıkı toleransta bazen
     yakınsamadan "tamam" der (v0.25.8'de ölçüldü: ızgara doğru, yüzey yama boyunun %4'ü
     kadar sapıyor, kenarlara oturmadığı için yüz geçersiz). Sonuç ızgarayla denetlenir;
-    tutmuyorsa eş parametreli uydurma, o da tutmuyorsa tam ara değerleme denenir."""
+    sıra: tam ara değerleme, yaklaşık uydurma, eş parametreli uydurma."""
     tol = 1e-6 * max(size, 1e-3)
     N = G.shape[0]
     # denetim noktaları ızgara HÜCRELERİNİN ortası: bozuk uydurma ızgara noktalarından geçer
@@ -1380,16 +1614,19 @@ def _fit_grid(arr, G, size):
         except Exception:
             return False
         return True
-    tries = [lambda: _PointsToBSplineSurface(arr, 3, 8, _GeomAbs_C2, tol)]
-    if _Approx_IsoParametric is not None:
-        tries.append(lambda: _PointsToBSplineSurface(arr, _Approx_IsoParametric, 3, 8,
-                                                     _GeomAbs_C2, tol))
-
+    # v0.46.3: en çok 3. derece. 8. derecede uydurucu ızgara noktaları arasında dalgalanıyordu
+    # (tampon yaması: ortanca eğrilik 2,7 → kübikte 0,8; yansımada "pürüz" ve leke)
+    # v0.47.1: önce tam ara değerleme (ızgara zaten düzgün; kübik ara değerleme salınmaz).
+    # Yaklaşık uydurucu düzgünleştirilmiş tellerde U'da 33 yerine 14 kontrol noktasıyla
+    # "tamam" deyip yüzeyi katlıyordu (denetim sınırı bunu yakalamıyor)
     def interp():
         f = _PointsToBSplineSurface()
         f.Interpolate(arr)
         return f
-    tries.append(interp)
+    tries = [interp, lambda: _PointsToBSplineSurface(arr, 3, 3, _GeomAbs_C2, tol)]
+    if _Approx_IsoParametric is not None:
+        tries.append(lambda: _PointsToBSplineSurface(arr, _Approx_IsoParametric, 3, 3,
+                                                     _GeomAbs_C2, tol))
     for mk in tries:
         try:
             fit = mk()

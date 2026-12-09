@@ -42,7 +42,7 @@ PLANES = {"PL_PICK": "PICK", "PL_AUTO": "AUTO", "PL_XY": "XY", "PL_XZ": "XZ", "P
 
 BOOL_TYPES = {"BOOL_DIFF": "CUT", "BOOL_UNION": "UNION", "BOOL_INT": "INTERSECT"}
 
-# aç / kapa düğmesi -> sahne ayarı (ve açık değeri)
+# aç / kapa düğmesi -> sahne ayarı (ve açık değeri; varsa kapalı değeri, yoksa "ACTIVE")
 SCENE_TOGGLES = {
     "CONS_SHOW": ("blendcad_show_constraints", True),
     "CONS_AUTO": ("blendcad_auto_constraints", True),
@@ -292,7 +292,7 @@ def state(btn):
     bid = btn["id"]
     sc = ctx.scene
     if bid in SCENE_TOGGLES:
-        prop, on = SCENE_TOGGLES[bid]
+        prop, on = SCENE_TOGGLES[bid][:2]
         return getattr(sc, prop, None) == on
     op = draw_op()
     if bid == "OPT_SNAP":
@@ -390,14 +390,19 @@ def _dispatch(context, kind, ident):
                          "FILLET_R", "CHAMFER", "EDIT_ALL")):
         op.finish(context)                 # delik aracı açıkken başka araç: delikler kalır
 
+    if ident == "OPT_WIRE":                # v0.46.0: çizim metodu menüsü (yüzey ilişkisi)
+        call("wm.call_menu", name="BLENDCAD_MT_surf_method")
+        return None
+
     # ---- aç / kapa
     if ident in SCENE_TOGGLES:
-        prop, on = SCENE_TOGGLES[ident]
+        prop, on = SCENE_TOGGLES[ident][:2]
+        off = SCENE_TOGGLES[ident][2] if len(SCENE_TOGGLES[ident]) > 2 else "ACTIVE"
         cur = getattr(sc, prop)
         if isinstance(on, bool):
             setattr(sc, prop, not cur)
         else:
-            setattr(sc, prop, "ACTIVE" if cur == on else on)
+            setattr(sc, prop, off if cur == on else on)
         op = draw_op()
         if op is not None:
             if ident == "OPT_GRID":

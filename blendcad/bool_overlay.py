@@ -11,7 +11,7 @@ import bpy
 import gpu
 from gpu_extras.batch import batch_for_shader
 
-from . import core, kernel
+from . import core, kernel, overlay
 
 COL_BODY = (0.25, 0.62, 1.0, 0.95)    # mavi
 COL_TOOL = (1.0, 0.55, 0.10, 0.95)    # turuncu
@@ -105,7 +105,7 @@ def _draw():
     try:
         ctx = bpy.context
         sc = ctx.scene
-        if not getattr(sc, "blendcad_bool_highlight", False):
+        if not getattr(sc, "blendcad_bool_highlight", False) or not overlay.markers_visible(ctx):
             return
         body, tool = sc.blendcad_target, sc.blendcad_bool_tool
         if tool is None and body is not None and body.cad.is_cad:
@@ -152,6 +152,8 @@ _ghost_cache = {}  # obje adı -> (anahtar, tris batch, lines batch)
 def _draw_ghosts():
     try:
         ctx = bpy.context
+        if not overlay.markers_visible(ctx):
+            return
         region = ctx.region
         sc = ctx.scene
         items = [(name, d.get("ghost")) for name, d in list(core._display.items())
@@ -243,6 +245,8 @@ def short_error(info):
 
 def _draw_errors():
     try:
+        if not overlay.markers_visible():
+            return
         import blf
         region = bpy.context.region
         lines = error_lines(bpy.context.scene)

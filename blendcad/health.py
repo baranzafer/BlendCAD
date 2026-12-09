@@ -531,31 +531,16 @@ def _edge_faces(me):
 
 
 def _check_open(ob, p):
+    """Katı Gövde açıkken kabuk kapanmıyorsa uyarı. v0.47.3: açıklık noktaları artık
+    halkayla işaretlenmez (kullanıcı: açık yüzeyde bütün sınır halkayla dolup yüzeyi
+    görmeyi engelliyordu, bilgi vermiyordu)."""
     if not p.make_solid or "Açık kabuk" not in (p.status or ""):
         return []
-    me = ob.data
-    if not len(me.polygons):
-        return []
-    ee, _ff = _edge_faces(me)
-    cnt = np.bincount(ee, minlength=len(me.edges))
-    free = np.nonzero(cnt == 1)[0]
-    ev = np.empty(len(me.edges) * 2, dtype=np.int64)
-    me.edges.foreach_get("vertices", ev)
-    ev = ev.reshape(-1, 2)
-    co = np.empty(len(me.vertices) * 3)
-    me.vertices.foreach_get("co", co)
-    co = co.reshape(-1, 3)
-    mw = np.array(ob.matrix_world, dtype=np.float64)
-    mid = (co[ev[free, 0]] + co[ev[free, 1]]) * 0.5
-    pts = list((np.c_[mid, np.ones(len(mid))] @ mw.T)[:, :3]) if len(free) else []
-    if not pts:
-        return []
-    step = max(1, len(pts) // 24)
     m = re.search(r"(\d+) serbest kenar", p.status)
     n = m.group(1) if m else "bazı"
     return [_F("open", "warn", f"Gövde kapalı değil ({n} serbest kenar): boolean birleşim, "
-                               "kabuk ve bazı fillet'ler çalışmaz. İşaretli açıklığa yüzey "
-                               "ekle (Yüzey → Sınır yüzeyi)", pts[::step])]
+                               "kabuk ve bazı fillet'ler çalışmaz. Açıklığa yüzey ekle ya da "
+                               "açık yüzey isteniyorsa Katı Gövde'yi kapat", ())]
 
 
 def _patch_name(p, i):

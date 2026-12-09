@@ -7,7 +7,7 @@ import math
 import numpy as np
 from mathutils import Vector
 
-from . import core
+from . import core, overlay
 from .constraints_refs import _spline, _world, all_constraints, has_any, ref_points
 
 
@@ -200,7 +200,8 @@ def _draw_glyphs():
     try:
         ctx = bpy.context
         sc = ctx.scene
-        if not getattr(sc, "blendcad_show_constraints", True) or not has_any(sc):
+        if not getattr(sc, "blendcad_show_constraints", True) or not has_any(sc) or \
+                not overlay.markers_visible(ctx):
             return
         from bpy_extras import view3d_utils
         from . import palette

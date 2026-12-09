@@ -217,7 +217,7 @@ class SelectMixin:
         if n == 1:
             return "1 nokta seçili · Shift+tık / kutu: ekle · sürükle: taşı"
         return (f"{n} nokta seçili · sürükle: birlikte taşı · sağ tık: birleştir / tutamaç · "
-                "V: tutamaç türü · Esc: seçimi bırak")
+                "V: tutamaç türü · Ctrl+X: çöz · Esc: seçimi bırak")
 
     # ------------------------------------------------------------ birleştir menüsü
 
@@ -244,6 +244,7 @@ class SelectMixin:
                     out.append((ident, label, "Birleştir"))
         nodes = self._ht_nodes()
         if nodes:
+            out.append(("DISSOLVE", f"Çöz / Dissolve Vertices ({len(nodes)}) · Ctrl+X", "Nokta"))
             cur = {hd.node_type(self.sketch[si]["segs"], self.sketch[si]["cyclic"], j)
                    for si, j in nodes}
             for t in hd.TYPES:
@@ -267,6 +268,8 @@ class SelectMixin:
             return True
         if ident.startswith("HT_"):
             return self._set_handles(context, ident[3:])
+        if ident == "DISSOLVE":
+            return self._dissolve_nodes(context)
         return self._merge_points(context, ident)
 
     def _set_handles(self, context, typ):
@@ -440,6 +443,51 @@ class SelectMixin:
                          (" · çizgi kapandı (F: yüzey)" if closed else ""))
         if closed:
             self.last_closed = ("sketch", closed[-1])
+        return True
+
+    # ------------------------------------------------------------ çöz
+
+    def _dissolve_nodes(self, context, nodes=None):
+        """v0.44.0: düğümleri çözer (Blender: Dissolve Vertices, Ctrl+X). Düğüm silinir, iki
+        yanındaki parçalar biçimi koruyan tek parça olur; açık çizginin ucu uç parçasıyla gider.
+        nodes: [(çizgi, düğüm)]; None = seçili noktalar."""
+        nodes = self._ht_nodes() if nodes is None else nodes
+        if not nodes:
+            self._status(context, "Çöz: önce nokta seç")
+            return False
+        by = {}
+        for si, j in nodes:
+            by.setdefault(si, set()).add(j)
+        new = []
+        for si, st in enumerate(self.sketch):
+            if si not in by:
+                new.append(st)
+                continue
+            try:
+                segs, cyclic, remap = hd.dissolve(st["segs"], st["cyclic"], by[si])
+            except ValueError as e:
+                self._status(context, f"Çöz: {e}")
+                return False
+            if segs is None:
+                continue                          # açık çizgide tek nokta kaldı: çizgi gider
+            for i, ni in remap.items():           # oto kısıt "chain" referanslarını eşle
+                if "auto" not in segs[ni]:
+                    continue
+                auto = []
+                for a in segs[ni]["auto"]:
+                    if a[0] == "REF" and a[2][0] == "chain":
+                        if a[2][1] not in remap:
+                            continue
+                        a = (a[0], a[1], ("chain", remap[a[2][1]]) + tuple(a[2][2:]))
+                    auto.append(a)
+                segs[ni]["auto"] = auto
+            nst = dict(st, segs=segs, cyclic=cyclic)
+            nst["node_ids"] = {}                  # düğüm sırası değişti: dış bağlar düşer
+            nst.pop("uid", None)                  # yapı değişti: taslak kısıtları bağ kaybeder
+            new.append(nst)
+        n = sum(len(v) for v in by.values())
+        self._set_sketch(context, new, f"{n} nokta çözüldü (Dissolve Vertices) · Bitir "
+                                       "(Ctrl+Enter) ile kaydet")
         return True
 
     # ------------------------------------------------------------ çizim

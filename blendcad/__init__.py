@@ -5,7 +5,7 @@ tabanlı, eğri güdümlü hard-surface modelleme.
 Tel kafes -> yüzeyler (ortak topoloji) -> katı gövde -> bevel.
 """
 
-from . import (blendcad, bool_overlay, compat, constraints, core, draw, extrude, health, hole, kernel,
+from . import (analysis, blendcad, bool_overlay, compat, constraints, core, draw, extrude, fair, health, overlay, hole, kernel,
                links, opacity, panels, pick, recorder,
                split, thread, ui, wire)
 
@@ -15,6 +15,7 @@ def register():
     kernel.cleanup_old_sites()
     kernel.ensure_path()
     core.register()
+    overlay.register()
     constraints.register()
     links.register()
     ui.register()
@@ -30,11 +31,15 @@ def register():
     split.register()
     wire.register()
     bool_overlay.register()
+    analysis.register()
+    fair.register()
     compat.register()
 
 
 def unregister():
     compat.unregister()
+    fair.unregister()
+    analysis.unregister()
     bool_overlay.unregister()
     wire.unregister()
     split.unregister()
@@ -50,5 +55,6 @@ def unregister():
     ui.unregister()
     links.unregister()
     constraints.unregister()
+    overlay.unregister()
     core.unregister()
     recorder.unregister()

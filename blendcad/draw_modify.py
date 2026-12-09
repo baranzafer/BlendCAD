@@ -17,6 +17,7 @@ import math
 import numpy as np
 
 from . import drawmath as dm
+from . import handles as hd
 from . import sketchmath as sm
 from .draw_common import (
     COL_ACTIVE, COL_GUIDE, COL_RUBBER, COL_SNAP, MODIFY_TOOLS, XFORM_TOOLS, _dashed, _marker, _poly, _project,
@@ -35,7 +36,8 @@ MOD_HELP = {
               "tık / Enter",
     "FILLET2D": "Köşe yuvarla: yarıçap yaz · köşeye tıkla",
     "CHAMFER2D": "Pah: mesafe yaz (Tab: 2. mesafe) · köşeye tıkla",
-    "DELETE": "Sil: nesnenin ya da noktanın üzerine gel, tıkla (sürükleyerek çoklu)",
+    "DELETE": "Sil: nesnenin üzerine gel, tıkla (sürükleyerek çoklu) · çizgi noktası: çöz "
+              "(Dissolve Vertices)",
 }
 
 
@@ -209,6 +211,10 @@ class ModifyMixin:
             return
         if not self.sketch:
             return
+        node = self._del_node_at(mx, my)      # v0.44.0: çizgi düğümü: çöz (Dissolve Vertices)
+        if node is not None:
+            self.mod = node
+            return
         hit = self._pick_seg(mx, my)
         if hit is None:
             return
@@ -220,6 +226,30 @@ class ModifyMixin:
         i0, i1 = ent
         self.mod = {"kind": "DELETE", "k": k, "i0": i0, "i1": i1, "u": (i - i0) + t,
                     "prev": [st["segs"][j] for j in range(i0, i1)], "pos": pos}
+
+    def _del_node_at(self, mx, my):
+        """İmlecin altındaki taslak çizgisi düğümü: çözme önizlemesiyle mod ya da None."""
+        best = None
+        for k, q in self._node_pts():
+            p = self._px(q)
+            if p is not None:
+                d = math.hypot(p[0] - mx, p[1] - my)
+                if d <= self.radius and (best is None or d < best[0]):
+                    best = (d, k, q)
+        if best is None:
+            return None
+        si, j = best[1][1], best[1][2]
+        st = self.sketch[si]
+        old = [st["segs"][i] for i in hd.sides(st["segs"], st["cyclic"], j) if i is not None]
+        try:
+            segs, _, remap = hd.dissolve(st["segs"], st["cyclic"], {j})
+        except ValueError as e:
+            return {"kind": "DISSOLVE", "ok": False, "why": str(e), "pos": np.asarray(best[2]),
+                    "old": [], "new": []}
+        kept = set(remap.values())
+        new = [sg for i, sg in enumerate(segs or ()) if i not in kept]
+        return {"kind": "DISSOLVE", "ok": True, "si": si, "j": j, "pos": np.asarray(best[2]),
+                "old": old, "new": new}
 
     def _extend_end(self, st, i0, i1, u, pos):
         """Uzatılacak uç: 1 son, 0 baş; imlecin üzerindeki nesne uçta değilse None."""
@@ -477,6 +507,11 @@ class ModifyMixin:
                 self._status(context, "Nokta silindi")
                 return True
             return False
+        if kind == "DISSOLVE":
+            if not m["ok"]:
+                self._status(context, "Çöz: " + m["why"])
+                return False
+            return self._dissolve_nodes(context, [(m["si"], m["j"])])
         if kind == "SPLIT":
             if not m["ok"]:
                 self._status(context, "Böl: " + m.get("why", "kapalı nesne için iki kesişim "
@@ -601,6 +636,13 @@ class ModifyMixin:
             for sg in m["prev"]:
                 _poly([tuple(p) for p in dm.sample(sg, 2 if sg["kind"] == "line" else 24)],
                       COL_CUT, 3.5, region)
+        elif kind == "DISSOLVE":
+            for sg in m["old"]:
+                _poly([tuple(p) for p in dm.sample(sg, 2 if sg["kind"] == "line" else 24)],
+                      COL_CUT, 2.0, region)
+            for sg in m["new"]:
+                _poly([tuple(p) for p in dm.sample(sg, 2 if sg["kind"] == "line" else 24)],
+                      COL_RUBBER, 3.0, region)
         elif kind == "EXTEND" and m.get("ok"):
             if m.get("prev"):
                 for sg in m["prev"]:
@@ -652,6 +694,11 @@ class ModifyMixin:
                 if p is not None:
                     _marker("Uç", p[0], p[1], 7 * s, region)
                 label = "Sil: nokta"
+            elif kind == "DISSOLVE":
+                p = self._px(m["pos"])
+                if p is not None:
+                    _marker("Uç", p[0], p[1], 7 * s, region)
+                label = "Çöz (Dissolve Vertices)" if m["ok"] else f"Çöz: {m['why']}"
             elif kind == "EXTEND":
                 label = "Uzat" if m.get("ok") else f"Uzat: {m.get('why') or 'sınır yok'}"
                 if m.get("ok"):

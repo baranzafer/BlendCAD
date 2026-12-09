@@ -32,7 +32,12 @@ Kısıtlar  Eksen · Paralel · Dik · Doğrusal · Eşit · Çakışık · Sabi
   C                 başlangıca dönüp kapat      F  kapalı çizgiden yüzey (Ctrl+F: yeni gövde)
   Shift             15° adımlar        Ctrl  yakalamayı kapat        Backspace  geri al
   Kısıt simgesi     sağ tık: dondur / sil (simgeler bilerek silik çizilir)
-  Esc               duraklat: "Seç" aracına geçer, tıklamalar Blender'a gider; ikinci Esc kapatır
+  Shift+F9          çizim metodu menüsü: Serbest / Yüzeyde noktalar / Mıknatıs tel /
+                    Tutamaçları uydur (kalıcı; tutamaçlar yüzeye yapışmaz; çizime başlarken
+                    sorulur — tercihten kapatılabilir)
+  Ctrl+X / Del      Seç'te seçili noktaları çöz (Dissolve Vertices: komşu parçalar biçimi
+                    koruyan tek parça olur); Sil aracında noktaya tıklamak da çözer
+  Esc            duraklat: "Seç" aracına geçer, tıklamalar Blender'a gider; ikinci Esc kapatır
 
 Yakalama: tel kafes ve CAD gövdesi kenarlarının ucu, ortası, çember merkezi, kesişim ve
 kenar üzerinde en yakın nokta, yay merkezleri. Sezgisel kılavuzlar (FORGE snap_math):
@@ -180,6 +185,11 @@ class BLENDCAD_OT_draw(JunctionMixin, SnapMixin, PlaneMixin, SketchMixin, EditMi
         self.snap_on = True
         sc = context.scene
         self.grid_on = bool(getattr(sc, "blendcad_grid_snap", True))
+        try:                             # v0.46.0: kalıcı çizim metodu (tercih) → sahne
+            from . import draw_surface
+            draw_surface.method_load(context)
+        except Exception:
+            traceback.print_exc()
         self._snapctl_init(sc)           # v0.37: yakalama türleri ve yakalama çubuğu
         self._sel_init()                 # v0.37: Seç aracında çoklu nokta seçimi
         self._knife_init()               # v0.38.0: Kes aracı
@@ -239,8 +249,18 @@ class BLENDCAD_OT_draw(JunctionMixin, SnapMixin, PlaneMixin, SketchMixin, EditMi
                 self._edit_load_all(context, name)
             except Exception:
                 traceback.print_exc()
+        self._surf_ask(context)
         self.area.tag_redraw()
         return {"RUNNING_MODAL"}
+
+    def _surf_ask(self, context):
+        """v0.46.0: çizime başlarken çizim metodunu sor (tercihte kapatılabilir)."""
+        try:
+            pr = context.preferences.addons[__package__].preferences
+            if getattr(pr, "surf_ask", False):
+                bpy.ops.wm.call_menu(name="BLENDCAD_MT_surf_method")
+        except Exception:
+            pass
 
     def _finish(self, context):
         for h in (getattr(self, "_h3", None), getattr(self, "_h2", None)):
@@ -761,6 +781,10 @@ class BLENDCAD_OT_draw(JunctionMixin, SnapMixin, PlaneMixin, SketchMixin, EditMi
                 self._status(context, "Kısıt silindi")
                 self.area.tag_redraw()
                 return {"RUNNING_MODAL"}
+            if self.tool == "SELECT" and self.sketch and self._ht_nodes():
+                self._dissolve_nodes(context)     # v0.44.0: Blender gibi Ctrl+X: Dissolve
+                self._refresh(context)
+                return {"RUNNING_MODAL"}
 
         if event.type == "TAB" and event.shift:
             self.coord_mode = not getattr(self, "coord_mode", False)   # hassas giriş
@@ -1021,6 +1045,15 @@ def _on_save_pre(_dummy):
         pass
 
 
+def _on_surf_method(_self, context):
+    """v0.46.0: yüzey / çizim metodu değişince tercihe yaz (oturumdan bağımsız kalsın)."""
+    try:
+        from . import draw_surface
+        draw_surface.method_store(context)
+    except Exception:
+        pass
+
+
 def register():
     for c in classes:
         bpy.utils.register_class(c)
@@ -1045,7 +1078,15 @@ def register():
     bpy.types.Scene.blendcad_autogrid = bpy.props.BoolProperty(
         name="Yüzeyde Çiz", description="İmleç bir modelin üstündeyse nokta yüzeye konur, "
         "çizim düzlemi oradaki teğet düzlem olur; modelin köşe ve kenarlarına yapışılır "
-        "(AutoGrid, F9)", default=False)
+        "(AutoGrid, F9)", default=False, update=_on_surf_method)
+    from .draw_surface import METHODS
+    bpy.types.Scene.blendcad_surf_wire = bpy.props.EnumProperty(
+        name="Çizim Metodu", description="Yüzeyde çiz açıkken eğri ile yüzeyin ilişkisi "
+        "(tutamaçlar hiçbirinde yüzeye yapışmaz; Shift+F9: menü). Seçim eklenti tercihinde "
+        "kalıcıdır",
+        # sabit numaralar: v0.45 dosyalarında MAGNET = 0, FIT = 1 kalsın (sıra değil numara saklanır)
+        items=[m + ({"MAGNET": 0, "FIT": 1, "POINTS": 2}[m[0]],) for m in METHODS if m[0] != "OFF"],
+        default="MAGNET", update=_on_surf_method)
     bpy.types.Scene.blendcad_orient = bpy.props.EnumProperty(
         name="Pivot Yönelimi", description="Taslak noktası sürüklenirken pivot okları ve "
         "X / Y / Z kilitlerinin eksen takımı (virgül: sıradaki)",
@@ -1109,7 +1150,7 @@ def unregister():
         sv.remove(_on_save_pre)
     for name in ("blendcad_grid_snap", "blendcad_snap_points", "blendcad_snap_edges",
                  "blendcad_snap_guides", "blendcad_snap_radius", "blendcad_orient",
-                 "blendcad_drag_relative", "blendcad_autogrid",
+                 "blendcad_drag_relative", "blendcad_autogrid", "blendcad_surf_wire",
                  "blendcad_grid_alpha", "blendcad_grid_show", "blendcad_surf_grid",
                  "blendcad_plane_alpha",
                  "blendcad_grid_fade",

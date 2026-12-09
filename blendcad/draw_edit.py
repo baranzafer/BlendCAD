@@ -3,6 +3,7 @@
 
 BLENDCAD_OT_draw (draw.py) bu mixin'den miras alır; metotlar self üzerinden birbirini çağırır.
 """
+import bpy
 import math
 import numpy as np
 
@@ -273,6 +274,26 @@ class EditMixin:
         d = self.sk_drag
         return [d["pos"]] + [d["mpos"][k] for k in d.get("multi") or ()]
 
+    def _surf_fit_after_drag(self, context, d):
+        """v0.45.0 Tutamaçları uydur: sürüklemeden etkilenen parçalar (ve komşuları: hizalı /
+        otomatik tutamaçlar onları da oynatır) yüzeye oturtulur."""
+        by = {}
+        for k in [d["key"]] + list(d.get("multi") or ()):
+            if k[1] >= len(self.sketch):
+                continue
+            j = k[2]
+            lo, hi = (j - 1, j + 1) if k[0] in ("h", "seg") else (j - 2, j + 1)
+            by.setdefault(k[1], set()).update(range(lo, hi + 1))
+        n = 0
+        for si, idx in by.items():
+            st = self.sketch[si]
+            m = len(st["segs"])
+            idx = {i % m for i in idx} if st["cyclic"] else idx
+            segs = list(st["segs"])
+            n += self._surf_fit_segs(context, segs, idx, self._surf_stroke_obj(context, st))
+            st["segs"] = segs
+        return n
+
     def _drag_cancel(self):
         d = self.sk_drag
         if d is not None:
@@ -309,6 +330,8 @@ class EditMixin:
                 self.cursor, self.info, self.snap_kind = None, None, None
             if d["moved"]:
                 self.dirty = True
+                if self._surf_wire_mode() == "FIT":   # v0.45.0: tel yüzeye oturtulur
+                    self._surf_fit_after_drag(context, d)
                 if getattr(self, "skc", None):        # taslak kısıtları: sürüklenen yerinde
                     pref = set()
                     for k_ in [d["key"]] + list(d.get("multi") or ()):
@@ -430,8 +453,10 @@ class EditMixin:
         self.info, self.snap_kind = None, None
         self.surf = self.surf_label = None
         no_snap = self.ctrl or not self.snap_on
-        if d["axis"] is None and (new := self._surf_drag(d, mx, my, no_snap)) is not None:
+        if d["axis"] is None and key[0] != "h" and \
+                (new := self._surf_drag(d, mx, my, no_snap)) is not None:
             pass                                   # v0.42.0: yüzeyde çiz açıkken yüzeyde
+            # (v0.45.0: tutamaçlar yüzeye yapışmaz — kopça mıknatıstan etkilenmez)
         elif d["axis"] is not None:
             ax = np.asarray(d.get("avec") if d.get("avec") is not None else
                             np.eye(3)[d["axis"]], dtype=np.float64)
@@ -583,10 +608,18 @@ class EditMixin:
         hd.refresh(segs, cyclic, near)
 
     def _draw_sketch3d(self, region):
+        magnet = self._surf_wire_mode() == "MAGNET"
         for st in self.sketch:
+            bound = self._surf_stroke_obj(bpy.context, st) if magnet else None
             for sg in st["segs"]:
-                _poly([tuple(p) for p in dm.sample(sg, 2 if sg["kind"] == "line" else 20)],
-                      (0.55, 0.85, 1.0, 0.95), 2.2, region)
+                pts = [tuple(p) for p in dm.sample(sg, 2 if sg["kind"] == "line" else 20)]
+                Y = self._surf_wire_samples(bpy.context, sg, bound) if bound else None
+                if Y is None:
+                    _poly(pts, (0.55, 0.85, 1.0, 0.95), 2.2, region)
+                    continue
+                # v0.45.0 mıknatıs tel: tel yüzeyde, kopçaların tanımladığı eğri silik
+                _poly(pts, (0.55, 0.85, 1.0, 0.25), 1.2, region)
+                _poly([tuple(p) for p in Y], (0.55, 0.85, 1.0, 0.95), 2.2, region)
 
     def _draw_sketch2d(self, region):
         if not self.sketch:

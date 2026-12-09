@@ -118,6 +118,14 @@ def apply_surface(context, kind, items, new_body=False, offer_repair=True):
         core.forget_cache(ob.name)   # aynı adlı eski bir gövdenin önbelleği karışmasın
         _add_patch(ob, kind, items)
         if not core.rebuild(ob):
+            # v0.46.2: hesap bekleme sınırını aştı (arka planda sürüyor) ya da sırada: gövde
+            # silinmez, sonuç gelince yazılır. Önceden silindiği için yüzey hiç görünmüyordu.
+            r = core.running()
+            if (r is not None and r["name"] == ob.name) or \
+                    ob.cad.status.startswith(("Sırada", "Hesap uzun sürüyor")):
+                context.scene.blendcad_target = ob
+                return True, (f"Yeni gövde '{ob.name}': hesap arka planda sürüyor, bitince "
+                              "yüzey görünür (Blender kullanılabilir)")
             msg = ob.cad.status
             tol = ob.cad.join_tol
             bpy.data.objects.remove(ob)
@@ -684,6 +692,53 @@ def _on_background_pref(self, context):
     core.configure_engine()
 
 
+class BLENDCAD_OT_surf_method(bpy.types.Operator):
+    """v0.46.0: çizim metodu (eğri ile yüzeyin ilişkisi); seçim kalıcıdır."""
+    bl_idname = "blendcad.surf_method"
+    bl_label = "Çizim Metodu"
+
+    method: bpy.props.EnumProperty(name="Metot", items=[
+        ("OFF", "Serbest", ""), ("POINTS", "Yüzeyde noktalar", ""),
+        ("MAGNET", "Mıknatıs tel", ""), ("FIT", "Tutamaçları uydur", "")])
+
+    @classmethod
+    def description(cls, context, props):
+        from .draw_surface import METHODS
+        return next((d for k, _n, d in METHODS if k == props.method), "")
+
+    def execute(self, context):
+        from . import draw, draw_surface
+        msg = draw_surface.method_apply(context, self.method)
+        op = draw._STATE.get("active")
+        if op is not None:
+            try:
+                op._status(context, msg)
+            except Exception:
+                pass
+        self.report({"INFO"}, msg)
+        return {"FINISHED"}
+
+
+class BLENDCAD_MT_surf_method(bpy.types.Menu):
+    """v0.46.0: çizime başlarken / Shift+F9 / panel / şerit: çizim metodu."""
+    bl_label = "Çizim Metodu (eğri ve yüzey)"
+
+    def draw(self, context):
+        from .draw_surface import METHODS, method_current
+        lay = self.layout
+        cur = method_current(context)
+        for k, n, _d in METHODS:
+            lay.operator(BLENDCAD_OT_surf_method.bl_idname, text=n,
+                         icon="RADIOBUT_ON" if k == cur else "RADIOBUT_OFF").method = k
+        lay.separator()
+        try:
+            pr = context.preferences.addons[__package__].preferences
+            lay.prop(pr, "surf_ask")
+        except Exception:
+            pass
+        lay.label(text="Tutamaçlar hiçbir metotta yüzeye yapışmaz", icon="INFO")
+
+
 class BLENDCAD_Preferences(bpy.types.AddonPreferences):
     bl_idname = __package__
 
@@ -712,6 +767,18 @@ class BLENDCAD_Preferences(bpy.types.AddonPreferences):
         description="'User Perspective' / koleksiyon yazısı şeridin üstüne biner: şerit açıkken "
         "gizlenir, kapanınca geri gelir",
         default=True)
+    surf_method: bpy.props.EnumProperty(
+        name="Çizim metodu", description="Eğri ile yüzeyin ilişkisi (Shift+F9, yakalama "
+        "çubuğu, şerit Seçenekler, N paneli); çizim aracı açılırken bu metotla başlar",
+        items=[("OFF", "Serbest", "Yüzey izlenmez"),
+               ("POINTS", "Yüzeyde noktalar", "Noktalar yüzeyde, tel ve tutamaçlar serbest"),
+               ("MAGNET", "Mıknatıs tel", "Tel yüzeye yapışık, tutamaçlar serbest"),
+               ("FIT", "Tutamaçları uydur", "Bırakınca tutamaçlar teli yüzeye oturtur")],
+        default="MAGNET")
+    surf_ask: bpy.props.BoolProperty(
+        name="Çizime başlarken çizim metodunu sor",
+        description="Çizim aracı açılınca çizim metodu menüsü gösterilir",
+        default=True)
     legacy_panels: bpy.props.BoolProperty(
         name="Eski N panellerini göster (geçiş dönemi)",
         description="BlendCAD şeridine taşınan eski 'CAD' sekmesi panellerini N panelinde göster. "
@@ -726,6 +793,10 @@ class BLENDCAD_Preferences(bpy.types.AddonPreferences):
         box.prop(self, "header_button")
         box.prop(self, "hide_view_text")
         box.prop(self, "legacy_panels")
+        box = layout.box()
+        box.label(text="Çizim metodu (eğri ve yüzey)", icon="SNAP_FACE")
+        box.prop(self, "surf_method")
+        box.prop(self, "surf_ask")
         layout.prop(self, "background")
         layout.prop(self, "calc_budget")
         layout.label(text="Hesap motoru: " + core._client().describe())
@@ -754,6 +825,8 @@ classes = (
     BLENDCAD_OT_diagnose_feature,
     BLENDCAD_OT_export_step,
     BLENDCAD_OT_rebuild,
+    BLENDCAD_OT_surf_method,
+    BLENDCAD_MT_surf_method,
     BLENDCAD_Preferences,
 )
 

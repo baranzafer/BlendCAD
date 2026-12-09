@@ -305,3 +305,182 @@ def seg_closest_t(P, project, m, n=48):
         if dd < best[1]:
             best = (float(ts[i] + (ts[i + 1] - ts[i]) * f), dd)
     return best
+
+
+# ------------------------------------------------------------ düğüm çözme (v0.44.0)
+
+def _fit_run(run):
+    """Ardışık segmentleri (run) tek kübik eğriyle değiştirir: uçlar ve uç teğetleri korunur,
+    tutamaç boyları örnek noktalara en küçük kareler ile uydurulur (Blender: Dissolve Vertices).
+    Hepsi aynı doğrultuda doğruysa sonuç doğru olur."""
+    P0, P3 = _a(run[0]["p"][0]), _a(run[-1]["p"][3])
+    chord = P3 - P0
+    L = float(np.linalg.norm(chord))
+    scale = 1.0 + float(np.abs(P0).max()) + float(np.abs(P3).max())
+    if all(sg["kind"] == "line" for sg in run) and L > 1e-12:
+        u = chord / L
+        dev = max(float(np.linalg.norm((q - P0) - u * float(np.dot(q - P0, u))))
+                  for q in (_a(sg["p"][3]) for sg in run[:-1]))
+        if dev <= 1e-6 * scale:
+            return {"kind": "line", "p": (P0, P0 + chord / 3.0, P0 + chord * (2.0 / 3.0), P3)}
+
+    def tangent(sg, start):
+        P = [_a(q) for q in sg["p"]]
+        order = (1, 2, 3) if start else (2, 1, 0)
+        base = P[0] if start else P[3]
+        for w in order:
+            d = P[w] - base
+            n = float(np.linalg.norm(d))
+            if n > 1e-12 * scale:
+                return d / n
+        return None
+    t0, t1 = tangent(run[0], True), tangent(run[-1], False)
+    # örnekler: her segmentten eşit sayıda nokta
+    X = [P0]
+    for sg in run:
+        P = [_a(q) for q in sg["p"]]
+        for t in np.linspace(0.0, 1.0, 17)[1:]:
+            X.append(bez_point(P, t))
+    alpha = beta = L / 3.0
+    if t0 is not None and t1 is not None:
+        alpha, beta = fit_cubic(np.array(X), P0, P3, t0, t1, alpha)
+    t0 = t0 if t0 is not None else (chord / L if L > 1e-12 else np.zeros_like(P0))
+    t1 = t1 if t1 is not None else (-chord / L if L > 1e-12 else np.zeros_like(P0))
+    return {"kind": "curve", "p": (P0, P0 + t0 * alpha, P3 + t1 * beta, P3)}
+
+
+def fit_cubic(X, P0, P3, t0, t1, alpha0):
+    """X örneklerine (P0'dan P3'e sıralı) en iyi uyan kübiğin tutamaç boyları (alpha, beta):
+    uçlar P0 / P3, tutamaç yönleri t0 / t1 (birim) sabit. Kiriş boyu parametresiyle doğrusal
+    çözüm, sonra Gauss-Newton (_refine). Çözülemezse (alpha0, alpha0)."""
+    X = np.asarray(X, dtype=np.float64)
+    d = np.linalg.norm(np.diff(X, axis=0), axis=1)
+    tot = float(d.sum())
+    alpha = beta = alpha0
+    if tot <= 1e-12:
+        return alpha, beta
+    u = np.concatenate([[0.0], np.cumsum(d) / tot])
+    s = 1.0 - u
+    b1, b2 = 3 * s * s * u, 3 * s * u * u
+    R = X - np.outer(s ** 3 + b1, P0) - np.outer(b2 + u ** 3, P3)
+    A1, A2 = np.outer(b1, t0), np.outer(b2, t1)
+    try:
+        a, b = np.linalg.solve([[np.sum(A1 * A1), np.sum(A1 * A2)],
+                                [np.sum(A1 * A2), np.sum(A2 * A2)]],
+                               [np.sum(A1 * R), np.sum(A2 * R)])
+        if a > 1e-9 * tot and b > 1e-9 * tot:
+            alpha, beta = float(a), float(b)
+    except np.linalg.LinAlgError:
+        pass
+    return _refine(X, u, P0, P3, t0, t1, alpha, beta, tot)
+
+
+def surface_fit(P, proj, n=24):
+    """v0.45.0 (yüzeyde tel): Bezier P'nin yüzeye izdüşümüne en iyi uyan kübik. Uç teğetleri
+    tutamaç yönünün oradaki teğet düzleme izdüşümüdür (kopçanın çektiği yön). v0.46.2: uçlar
+    (noktalar) yerinde kalır — yalnız tutamaçlar ayarlanır; nokta taşınırsa ona bağlı başka
+    çizginin ucu ayrı kalıp döngü kopuyordu. proj(X (k, 3)) → (yüzey noktaları, birim
+    normaller) ya da None. Dönüş: 4 nokta ya da None."""
+    P = [_a(q) for q in P]
+    X = np.array([bez_point(P, t) for t in np.linspace(0.0, 1.0, n + 1)])
+    r = proj(X)
+    if r is None:
+        return None
+    Y, N = np.array(r[0], dtype=np.float64), np.asarray(r[1], dtype=np.float64)
+    P0, P3 = P[0], P[3]
+    Y[0], Y[-1] = P0, P3
+    L = float(np.linalg.norm(P3 - P0))
+    scale = 1.0 + float(np.abs(Y).max())
+    if L <= 1e-12 * scale:
+        return None
+    if float(np.linalg.norm(X - Y, axis=1).max()) <= 5e-3 * L:
+        return None                  # zaten yüzeyde (v0.45.1): yay / eğri olduğu gibi kalır
+
+    def tdir(h, nrm, fallback):
+        v = h - nrm * float(np.dot(h, nrm))
+        ln = float(np.linalg.norm(v))
+        if ln > 1e-9 * scale:
+            return v / ln
+        ln = float(np.linalg.norm(fallback))
+        return fallback / ln if ln > 1e-15 else None
+    t0 = tdir(P[1] - P[0], N[0], Y[1] - Y[0])
+    t1 = tdir(P[2] - P[3], N[-1], Y[-2] - Y[-1])
+    if t0 is None or t1 is None:
+        return None
+    alpha, beta = fit_cubic(Y, P0, P3, t0, t1, L / 3.0)
+    return (P0, P0 + t0 * alpha, P3 + t1 * beta, P3)
+
+
+def _refine(X, u, P0, P3, t0, t1, alpha, beta, tot):
+    """Tutamaç boyları (alpha, beta) ile örnek parametrelerini (u) birlikte Gauss-Newton ile
+    iyileştirir; her örneğin u'su Schur tümleyeniyle elenir (2x2 sistem). Sıfır artıkta hızlı
+    yakınsar: bölünmüş bir kübik çözülünce aslı geri gelir."""
+    u = u.copy()
+    for _ in range(40):
+        C1, C2 = P0 + t0 * alpha, P3 + t1 * beta
+        s = 1.0 - u
+        b1, b2 = 3 * s * s * u, 3 * s * u * u
+        r = np.outer(s ** 3, P0) + np.outer(b1, C1) + np.outer(b2, C2) + np.outer(u ** 3, P3) - X
+        g = 3 * (np.outer(s * s, C1 - P0) + np.outer(2 * s * u, C2 - C1) + np.outer(u * u, P3 - C2))
+        gg = np.sum(g * g, axis=1)
+        gg = np.where(gg > 1e-24, gg, np.inf)          # uçta türev yoksa u sabit
+        Ja, Jb = np.outer(b1, t0), np.outer(b2, t1)
+
+        def proj(V):
+            return V - g * (np.sum(g * V, axis=1) / gg)[:, None]
+        Pa, Pb, Pr = proj(Ja), proj(Jb), proj(r)
+        M = np.array([[np.sum(Pa * Pa), np.sum(Pa * Pb)], [np.sum(Pa * Pb), np.sum(Pb * Pb)]])
+        try:
+            da, db = np.linalg.solve(M, [-np.sum(Pa * Pr), -np.sum(Pb * Pr)])
+        except np.linalg.LinAlgError:
+            break
+        na, nb = alpha + da, beta + db
+        if not (na > 1e-9 * tot and nb > 1e-9 * tot):
+            break
+        du = -np.sum(g * (r + Ja * da + Jb * db), axis=1) / gg
+        alpha, beta = float(na), float(nb)
+        u = np.clip(u + du, 0.0, 1.0)
+        u[0], u[-1] = 0.0, 1.0
+        if abs(da) + abs(db) < 1e-12 * tot and float(np.abs(du).max()) < 1e-12:
+            break
+    return alpha, beta
+
+
+def _keep_type(t):
+    """Çözülen tarafın yanında kalan tutamaç türü: Vektör / Otomatik yeniden hesaplanınca
+    uydurulan biçimi bozacağından Hizalı olur."""
+    return "ALIGNED" if t in ("VECTOR", "AUTO") else t
+
+
+def dissolve(segs, cyclic, nodes):
+    """Düğümleri çözer (Blender: Dissolve Vertices): düğüm silinir, iki yanındaki segmentler
+    biçimi koruyan tek segment olur; açık çizginin ucundaki düğüm uç segmentiyle gider.
+    Dönüş: (yeni segmentler, kapalı mı, eski→yeni segment indisi) ya da çizgi kalmazsa
+    (None, False, {}). Kapalı çizgide 2'den az düğüm kalırsa ValueError."""
+    m = node_count(segs, cyclic)
+    drop = {j for j in nodes if 0 <= j < m}
+    keep = [j for j in range(m) if j not in drop]
+    n = len(segs)
+    if not drop:
+        return list(segs), cyclic, {i: i for i in range(n)}
+    if cyclic and len(keep) < 2:
+        raise ValueError("Kapalı çizgide en az iki nokta kalmalı")
+    if not cyclic and len(keep) < 2:
+        return None, False, {}
+    pairs = list(zip(keep, keep[1:]))
+    if cyclic:
+        pairs.append((keep[-1], keep[0] + n))
+    out, remap = [], {}
+    for a, b in pairs:
+        idx = [i % n for i in range(a, b)]
+        if len(idx) == 1:
+            remap[idx[0]] = len(out)
+            out.append(dict(segs[idx[0]]))
+            continue
+        run = [segs[i] for i in idx]
+        sg = _fit_run(run)
+        if sg["kind"] == "curve":
+            sg["h0"] = _keep_type(side_type(segs, cyclic, a, "r"))
+            sg["h3"] = _keep_type(side_type(segs, cyclic, b % n if cyclic else b, "l"))
+        out.append(sg)
+    return out, cyclic, remap

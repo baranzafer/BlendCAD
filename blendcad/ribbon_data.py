@@ -214,6 +214,15 @@ _SKETCH = [
            "Kötü topolojili bir modelin üstünden temiz tel kafes çizmek için",
            "Seçilmiş düzlemde (Shift+X/Y/Z, V), eksen kilidinde ve ölçü yazarken izlenmez"],
           key="F9", toggle=True, small=True, short="Yüzey"),
+        B("OPT_WIRE", "AUTOGRID", "Çizim metodu", "Eğri ile yüzeyin ilişkisi: Serbest · "
+          "Yüzeyde noktalar · Mıknatıs tel · Tutamaçları uydur. Seçim kalıcıdır.",
+          ["Tutamaçlar (kopçalar) hiçbir metotta yüzeye yapışmaz",
+           "Mıknatıs tel: tutamaç bırakıldığı yerde kalır, tel yüzeye izdüşürülmüş çizilir, "
+           "Bitir'de yüzeye uydurulur",
+           "Tutamaçları uydur: bırakınca tutamaçlar teli yüzeye oturtur (tutamaç kayar)",
+           "Yüzey açıkken çizilen çizgi o modele bağlanır; noktaları da yüzeye çekilir",
+           "Çizime başlarken sorulur (menüden ya da Tercihler'den kapatılabilir)"],
+          key="Shift+F9", small=True, short="Metot"),
         B("OPT_VIS", "VIS", "Göstergeler", "İmleç ızgarasının opaklığı / yumuşaklığı / "
           "yarıçapı, gizleme; yüzey ızgarası; düzlem seçimi karelerinin opaklığı.",
           ["Alt+I: ızgarayı göster / gizle (yakalama yine çalışır)"],

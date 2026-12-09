@@ -19,11 +19,88 @@ import numpy as np
 from mathutils import Vector
 
 from . import drawmath as dm
+from . import handles as hd
 from . import meshsnap
 from .draw_common import COL_GRID, PRIORITY, SHAPE_TOOLS, _poly, _project
 
 SURF_GRID_PX = 70        # imleçteki küçük ızgara karesinin yarı boyu (piksel)
 _CACHE_MAX = 4
+
+
+# v0.46.0: çizim metodu (yüzey ilişkisi) — eklenti tercihinde kalıcı (oturumdan bağımsız);
+# sahnedeki blendcad_autogrid / blendcad_surf_wire çizim aracının o anki durumu.
+METHODS = (
+    ("OFF", "Serbest", "Yüzey izlenmez: çizim düzlemde (F9 kapalı)"),
+    ("POINTS", "Yüzeyde noktalar", "Noktalar yüzeye konur ve yüzeyde sürüklenir; tel ve "
+                                   "tutamaçlar serbest"),
+    ("MAGNET", "Mıknatıs tel", "Tel yüzeye yapışık: tutamaçlar (kopçalar) bırakıldığı yerde "
+                               "kalır, tel yüzeye izdüşürülmüş çizilir, Bitir'de yüzeye "
+                               "uydurulur"),
+    ("FIT", "Tutamaçları uydur", "Tutamaç bırakılınca (ve yeni çizgi eklenince) tutamaçlar teli "
+                                 "yüzeye oturtacak biçimde yeniden hesaplanır"),
+)
+METHOD_NAMES = {k: n for k, n, _d in METHODS}
+SHORT = {"OFF": "Serbest", "POINTS": "Noktalar", "MAGNET": "Mıknatıs", "FIT": "Uydur"}
+
+
+def _prefs(context):
+    try:
+        return context.preferences.addons[__package__].preferences
+    except Exception:
+        return None
+
+
+def method_current(context):
+    """Sahnedeki çizim metodu: "OFF" / "POINTS" / "MAGNET" / "FIT"."""
+    sc = context.scene
+    if not getattr(sc, "blendcad_autogrid", False):
+        return "OFF"
+    return getattr(sc, "blendcad_surf_wire", "MAGNET") or "MAGNET"
+
+
+def method_store(context):
+    """Sahnedeki metodu tercihe yazar (sahne ayarları değişince çağrılır)."""
+    p = _prefs(context)
+    if p is None or not hasattr(p, "surf_method"):
+        return
+    m = method_current(context)
+    if p.surf_method != m:
+        p.surf_method = m
+        try:
+            context.preferences.is_dirty = True
+        except Exception:
+            pass
+
+
+def method_load(context):
+    """Tercihteki metodu sahneye uygular (çizim aracı açılırken)."""
+    m = getattr(_prefs(context), "surf_method", None)
+    if m in METHOD_NAMES:
+        method_apply(context, m)
+
+
+def method_apply(context, m):
+    """Metodu seçer: sahne + tercih + açık çizim aracı. Durum mesajı döndürür."""
+    sc = context.scene
+    try:
+        sc.blendcad_autogrid = m != "OFF"
+        if m != "OFF":
+            sc.blendcad_surf_wire = m
+    except Exception:
+        pass
+    method_store(context)
+    try:
+        from . import draw
+        op = draw._STATE.get("active")
+    except Exception:
+        op = None
+    if op is not None:
+        try:
+            op._snapctl_sync(sc)
+            op.area.tag_redraw()
+        except Exception:
+            pass
+    return f"Çizim metodu: {METHOD_NAMES[m]}"
 
 
 class SurfaceMixin:
@@ -245,6 +322,143 @@ class SurfaceMixin:
         ro, rd = self._ray(*px)
         hit = self._surf_hit(context, ro, rd)
         return q if hit is None else hit[0]
+
+    # ------------------------------------------------------------ yüzeyde tel (v0.45.0–0.46.0)
+    # Kullanıcı: yüzey mıknatıs, eğri ona yapışmış tel, tutamaçlar tele iple bağlı kopçalar —
+    # kopça çekilince tel yüzeyde kayar, kopçalar mıknatıstan etkilenmez. Tutamaçlar yüzeye
+    # yapışmaz (_drag_apply). Çizim metodu (METHODS) eklenti tercihinde kalıcıdır. v0.46.0:
+    # yüzey açıkken çizilen çizgi o modele bağlanır (st["surf"]); uçların tam yüzeyde olması
+    # aranmaz. Uydurmada noktalar yerinde kalır (v0.46.2: taşınınca başka çizgiyle bağı
+    # kopuyordu), tel tutamaçlarla yüzeye oturur. Serbest eğri ve yay; doğrular düz kalır.
+
+    def _surf_wire_mode(self):
+        """Yüzey açıksa çizim metodu "POINTS" / "MAGNET" / "FIT", değilse None."""
+        if not getattr(self, "snap_surf", False):
+            return None
+        try:
+            return getattr(bpy.context.scene, "blendcad_surf_wire", "MAGNET") or "MAGNET"
+        except Exception:
+            return "MAGNET"
+
+    def _surf_closest(self, context, name, X):
+        """X (k, 3) dünya noktalarının name modelinde en yakın yüzey noktaları ve normalleri."""
+        ob = bpy.data.objects.get(name)
+        if ob is None:
+            return None
+        try:
+            ev = ob.evaluated_get(context.evaluated_depsgraph_get())
+        except Exception:
+            ev = ob
+        M = ev.matrix_world
+        Mi = M.inverted()
+        Nm = M.to_3x3().inverted().transposed()
+        Y, N = [], []
+        for q in X:
+            ok, loc, nor, _i = ev.closest_point_on_mesh(Mi @ Vector(tuple(float(c) for c in q)))
+            if not ok:
+                return None
+            n = (Nm @ nor).normalized()
+            Y.append(tuple(M @ loc))
+            N.append(tuple(n))
+        return np.array(Y, dtype=np.float64), np.array(N, dtype=np.float64)
+
+    def _surf_find_obj(self, context, segs):
+        """Düğümlerin çoğunun yakınında durduğu model: düğümün altındaki model (ışın) ve en yakın
+        yüzey noktası çizginin boyunun %5'inden yakınsa oy verir. Yoksa None."""
+        if not segs:
+            return None
+        nodes = [np.asarray(segs[0]["p"][0], dtype=np.float64)] + \
+            [np.asarray(sg["p"][3], dtype=np.float64) for sg in segs]
+        P = np.array(nodes)
+        size = float(np.linalg.norm(P.max(axis=0) - P.min(axis=0))) or 1.0
+        votes = {}
+        for q in nodes:
+            px = self._px(q)
+            if px is None:
+                continue
+            hit = self._surf_hit(context, *self._ray(*px))
+            if hit is None:
+                continue
+            name = hit[2].name
+            r = self._surf_closest(context, name, [q])
+            if r is not None and float(np.linalg.norm(r[0][0] - q)) <= \
+                    0.05 * size + 3.0 * self._px_size(q):
+                votes[name] = votes.get(name, 0) + 1
+        if not votes:
+            return None
+        name, n = max(votes.items(), key=lambda kv: kv[1])
+        return name if 2 * n >= len(nodes) else None
+
+    def _surf_stroke_obj(self, context, st):
+        """Çizginin bağlı olduğu model adı ya da None. Bağ yoksa (eski / taslağa alınmış çizgi)
+        düğümlerinden bulunup çizgiye yazılır (bulunamazsa False: bir daha aranmaz)."""
+        name = st.get("surf")
+        if name is None:
+            name = self._surf_find_obj(context, st["segs"]) or False
+            st["surf"] = name
+        return name if name and bpy.data.objects.get(name) is not None else None
+
+    @staticmethod
+    def _surf_seg_obj(sg, bound):
+        """Parça yönteme girer mi: bağlı model adı (serbest eğri / yay) ya da None."""
+        return bound if bound and sg["kind"] in ("curve", "arc") else None
+
+    def _surf_fit_seg(self, context, sg, bound):
+        """Parçanın yüzeye oturtulmuş 4 noktası ya da None (bağ yok / doğru / zaten yüzeyde)."""
+        name = self._surf_seg_obj(sg, bound)
+        if name is None:
+            return None
+        return hd.surface_fit(sg["p"], lambda X: self._surf_closest(context, name, X))
+
+    def _surf_fit_segs(self, context, segs, idx=None, bound=None):
+        """segs içindeki (idx: yalnız bunlar) parçaları bound modeline yerinde uydurur; uydurulan
+        parça sayısı. Yay yüzeyde artık çember değildir: serbest eğri olur, aynı yayın parçaları
+        ortak grupta kalır. Noktalar yerinde kalır (v0.46.2), yalnız tutamaçlar değişir."""
+        from . import sketchmath as sm
+        if not bound:
+            return 0
+        orig = list(segs)
+        grp_of = {}
+        n = 0
+        for i in (range(len(segs)) if idx is None else sorted(set(idx))):
+            if not 0 <= i < len(segs):
+                continue
+            P = self._surf_fit_seg(context, segs[i], bound)
+            if P is None:
+                continue
+            sg = dict(segs[i], p=tuple(np.array(q) for q in P))
+            if sg["kind"] == "arc":
+                sg["kind"], sg["auto"] = "curve", []
+                if sg.get("grp") is None:
+                    ent = sm.entity_of({"segs": orig, "cyclic": False}, i)
+                    k = ent[0] if ent else i
+                    if k not in grp_of:
+                        grp_of[k] = 1 + max(
+                            [int(s_.get("grp") or 0) for st_ in getattr(self, "sketch", ())
+                             for s_ in st_["segs"]] +
+                            [int(s_.get("grp") or 0) for s_ in segs] +
+                            [int(getattr(self, "_grp", 0))])
+                    sg["grp"] = grp_of[k]
+            segs[i] = sg
+            n += 1
+        return n
+
+    def _surf_wire_samples(self, context, sg, bound):
+        """Mıknatıs tel çizimi: parçanın yüzeye izdüşürülmüş örnekleri ya da None."""
+        name = self._surf_seg_obj(sg, bound)
+        if name is None:
+            return None
+        cache = self.__dict__.setdefault("_surf_wire_cache", {})
+        key = b"".join(np.asarray(q, dtype=np.float64).tobytes() for q in sg["p"]) + \
+            name.encode()
+        if key not in cache:
+            P = [np.asarray(q, dtype=np.float64) for q in sg["p"]]
+            X = np.array([hd.bez_point(P, t) for t in np.linspace(0.0, 1.0, 33)])
+            r = self._surf_closest(context, name, X)
+            if len(cache) > 2000:
+                cache.clear()
+            cache[key] = None if r is None else r[0]
+        return cache[key]
 
     # ------------------------------------------------------------ çizim
 
