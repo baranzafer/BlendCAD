@@ -141,6 +141,16 @@ class RenderMixin:
                         _dashed(rp, cur, COL_GUIDE, region)
                         _poly([(rp[0] - 3, rp[1] - 3), (rp[0] + 3, rp[1] + 3)], COL_GUIDE,
                               1.5, region)
+                if pl is not None and (info.get("src") or info.get("lines")):
+                    # v0.51.0: desen sezgisi — kaynak parça(lar) kalın, eksen / eşleme kesikli
+                    for a_, b_ in info.get("src") or ():
+                        pa, pb = self._px(pl.xyz(a_)), self._px(pl.xyz(b_))
+                        if pa is not None and pb is not None:
+                            _poly([pa, pb], COL_GUIDE, 3.0, region)
+                    for a_, b_ in info.get("lines") or ():
+                        pa, pb = self._px(pl.xyz(a_)), self._px(pl.xyz(b_))
+                        if pa is not None and pb is not None:
+                            _dashed(pa, pb, COL_GUIDE, region, dash=6, gap=4)
                 rs = info.get("ref_seg")
                 if rs is not None and isinstance(rs, tuple) and pl is not None:
                     a, b = self._px(pl.xyz(rs[0])), self._px(pl.xyz(rs[1]))

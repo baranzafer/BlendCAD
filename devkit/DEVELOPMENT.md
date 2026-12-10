@@ -1,4 +1,4 @@
-# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.50.0)
+# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.51.0)
 
 > **Ad değişikliği (v0.27.0):** eklentinin görünen adı **BlendCAD** oldu. Paket kimliği
 > (`id = "blendcad"`), klasör adı, `blendcad.*` operatörleri ve `BLENDCAD_*` sınıfları
@@ -12,7 +12,7 @@ hangi dosyaya bakılacağını söyler.
 
 ## 0. Yeni sohbette nasıl başlanır
 
-Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/modest-noether-u7izb3`** dalı (v0.50.0; v0.43.1 `claude/focused-fermi-mcfxgu`, v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
+Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/modest-noether-u7izb3`** dalı (v0.51.0; v0.43.1 `claude/focused-fermi-mcfxgu`, v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
 - Eklenti `blendcad/` klasöründe, testler ve araçlar `devkit/` klasöründe.
 - **Ad (v0.40.0):** proje BlendCAD. Depo `baranzafer/mini-cad` → `baranzafer/blendcad`, paket /
   eklenti kimliği `mini_cad` → `blendcad`, operatörler `minicad.*` → `blendcad.*`, sınıflar
@@ -817,7 +817,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `draw.py` | 1163 | **BLENDCAD_OT_draw** ana operatör: invoke, durum çubuğu, araç değiştirme, palet olayları, `modal` / `_modal_inner`, kayıt; **BLENDCAD_OT_edit_sketch** (Çizimi Düzenle) ve menü girişleri |
 | `draw_common.py` | 531 | Sabitler / renkler, ölçü ayrıştırma, `_Refs` (yakalama referansları), GPU yardımcıları, `_move_node` / `_move_handle`, araç tabloları |
 | `draw_plane.py` | 537 | PlaneMixin: düzlem seçimi (yön, sonra yükseklik), ızgara ve ızgara yakalama, düzleme bakış, geçici zemin (G) |
-| `draw_snap.py` | 965 | SnapMixin: nokta yakalama, çıkarım kılavuzları, kilitler, önizleme, T ile iz |
+| `draw_snap.py` | 1067 | SnapMixin: nokta yakalama, çıkarım kılavuzları, kilitler, önizleme, T ile iz; v0.51.0: desen sezgileri (`_pattern_segs`, Ayna / Tekrar / Desen / Eşit boy) |
 | `draw_sketch.py` | 1036 | SketchMixin: nokta koyma, `_commit`, Bitir (`_finish_sketch`), oto kısıt, yüzey, taslak geri al / yinele |
 | `draw_edit.py` | 699 | EditMixin: taslak noktası / tutamaç / eğri (v0.42.0, herhangi bir yerinden) sürükleme, pivot, sürüklerken yakalama, sürüklerken ölçü yardımcısı; v0.45.0: tutamaç yüzeye yapışmaz, Uydur'da bırakınca `_surf_fit_after_drag`, Mıknatıs'ta tel izdüşümlü çizilir |
 | `draw_glyphs.py` | 271 | ConstraintUIMixin: kısıt için kenar / nokta seçimi, simge sağ tık menüsü |
@@ -837,7 +837,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `draw_surface.py` | 491 | SurfaceMixin (v0.41.0): Yüzeyde çiz (AutoGrid, F9) — imleç modelin üstündeyse nokta yüzeye, düzlem teğet düzleme; model köşe / kenar ortası / kenar yakalaması; imleçte küçük ızgara; v0.42.0 sürüklemede yüzey (`_surf_drag`, `_surf_project`); v0.45.0 yüzeyde tel: `_surf_wire_mode`, `_surf_closest` (closest_point_on_mesh), `_surf_seg_obj`, `_surf_fit_segs`, `_surf_wire_samples`; v0.46.0 çizim metodu (`METHODS`, `method_current` / `method_store` / `method_load` / `method_apply`, tercih `surf_method`), çizgi bağı `st["surf"]` (`_surf_find_obj`, `_surf_stroke_obj`) |
 | `meshsnap.py` | 103 | v0.41.0, bpy'siz: mesh topolojisi (köşe → çokgen), yüz ve komşularının aday köşe / kenarları, ışına en yakın kenar noktası, model yakalaması (`pick`) |
 | `draw_knife.py` | 365 | KnifeMixin (v0.38.0): Kes aracı (Shift+K) — görünümde çekilen çizginin kesme düzlemi, taslakta bölme, kaydedilmiş eğriye düğüm ekleme |
-| `drawmath.py` | 627 | bpy'siz çizim matematiği: düzlemler, doğru / yay / daire / dikdörtgen, B-spline→Bézier (Boehm), Catmull-Rom, kalem, kılavuz rafinesi |
+| `drawmath.py` | 768 | bpy'siz çizim matematiği: düzlemler, doğru / yay / daire / dikdörtgen, B-spline→Bézier (Boehm), Catmull-Rom, kalem, kılavuz rafinesi; v0.51.0: `pattern_candidates` / `pattern_snap` / `equal_length` |
 | `snapmath.py` | 410 | FORGE snap_math (GPL başlıklı kopya) |
 | `palette.py` | 615 | Kayan araç paleti (GPU): araç / düzlem / kısıt / taslak / hedef / seçenek düğmeleri, ikon çizgileri |
 | `split.py` | 1001 | **Yüzeyi Böl** (v0.25): kenara nokta ekleme (`insert_point`), yüzey sınırı (`PatchGeom`), döngü kesimi halkası (`ring_cuts`), bıçak (`knife_cut`), uygulama (`apply_cuts`, `split_patch`), modal araç `blendcad.split_surface` |
@@ -859,7 +859,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `ribbon_icons.py` | 435 | 3B / delik / vida / araç / düzlem / seçenek simgeleri; `icon_lines` / `icon_layers` önce kullanıcı simgesine bakar (`builtin_lines`: yalnız kod), `STROKE` kalınlık çarpanı, `catalog()` dosyadaki sıra |
 | `icon_store.py` | 173 | v0.50.0: kullanıcı simgeleri (JSON, bpy'siz): yalnız değiştirilen simgeler, katman başına çizgiler / renk / kalınlık; değişince yeniden okuma, bozuk dosyada kod simgeleri, `.bak` yedek |
 | `icon_raster.py` | 166 | v0.49.0: simgeyi uzaklık alanıyla alfa maskesine döker (numpy, yuvarlak uç / birleşim, tam kenar yumuşatma), GPU dokusu önbelleği, `draw()` |
-| `icon_edit.py` | 1086 | v0.49.0 / v0.50.0: simge düzenleyici: geçici boş sahne, katman başına Bézier eğrisi (renk / kalınlık özelliği `Object.blendcad_icon`), görünümde araç çubuğu (modal `icon_bar`) ve önizleme kartı, kutu / ızgara çizimi, şerit sağ tık menüsü, tercihler kutusu |
+| `icon_edit.py` | 1086 | v0.49.0 / v0.50.0 / v0.51.0 (sabit ince görünüm): simge düzenleyici: geçici boş sahne, katman başına Bézier eğrisi (renk / kalınlık özelliği `Object.blendcad_icon`), görünümde araç çubuğu (modal `icon_bar`) ve önizleme kartı, kutu / ızgara çizimi, şerit sağ tık menüsü, tercihler kutusu |
 | `ribbon_actions.py` | 719 | Şerit düğmeleri → BlendCAD işlevleri: çizim araçları, operatörler, açılır panel pencereleri, aç / kapa, düğme durumu |
 | `ribbon_forms.py` | 846 | Araç pencereleri toolkit'i (bpy'siz): UI kurucusu, FormHost (olaylar, yazma, sürükleme, açılır liste, çizim) |
 | `ribbon_formspecs.py` | 1415 | Araç pencerelerinin içerikleri (eski N paneli içeriği yeni tasarımla) |
@@ -2110,6 +2110,25 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   görünümde çekilen çizgi ekranda kestiği taslak eğrilerini o noktada böler, kaydedilmiş
   eğrilere düğüm ekler. Yeni modüller `handles.py`, `draw_orient.py`, `draw_knife.py`; test t84.
 
+- **0.51.0:** **Desen sezgileri ve düzenleyicide ince sabit çizgi** (kullanıcı: "düzenleme
+  ekranında kalınlığın gösterimi gerçek dışı; yalnız renk ayrımı için tek, ince bir kalınlık
+  yeter. Eğri çizerken çevreye duyarlılık Figma / Inventor gibi güçlü olsun: okun bir çentiği
+  çizilince ikincisi çizilirken aynalayarak yardım etsin; tekrar eden çizgiler de tahmin
+  edilsin"). (1) **Simge düzenleyici:** katman eğrileri kalınlıktan bağımsız sabit ince bevel
+  (`EDIT_BEVEL`), yalnız renk farkı görünür; gerçek kalınlık önizleme kartında. (2) **Desen
+  sezgileri** (`drawmath.pattern_candidates` / `pattern_snap`, çizgi araçlarında, F7
+  kılavuzları açıkken; Ctrl kapatır): **Ayna** — çapaya bağlı bir çizginin diğer ucu, çapadan
+  geçen bağlı çizgilere ve yatay / dikey eksene göre yansıtılır (okun ikinci çentiği; eksen ve
+  eşleme çizgisi kesikli, kaynak çizgi kalın gösterilir; düz uzantı ve zaten çizilmiş uçlar
+  atlanır). **Tekrar** — çizilmiş herhangi bir çizginin vektörü çapadan kopyalanır (merdiven,
+  zikzak); yatay / dikey / paralel kılavuzla aynı doğrultudaysa kılavuz kazanır ve "Eşit boy"
+  eklenir. **Desen** — zincirin son iki parçasının dönüş açısı ve boy oranı sürdürülür
+  (çokgen, yay benzeri dizi; etikette açı). **Eşit boy** — kılavuz doğrultusundayken yakındaki
+  bir çizginin boyuna oturur. Kaynaklar: kaydedilmiş taslak çizgileri (refs.chords), hafızadaki
+  taslak ve geçerli zincir (`draw_snap._pattern_segs`, en yakın 400 parça, önbellekli);
+  yakalama toleransı kılavuzun 1.6 katı (`PATTERN_K`). Test t95; `bpy_icon_check.py` sabit
+  bevel denetimi.
+
 - **0.50.0:** **Simge düzenleyici güçlendirildi, SVG kaldırıldı** (kullanıcı: "düzenleme
   ekranında iptal / kaydet göremedim; Illustrator'da bir simgeyi değiştirip kaydedince
   Blender'ı açtığımda bütün simgeler kaybolmuştu; iki seçeneğe gerek yok, Blender üzerinde
@@ -2128,7 +2147,7 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   hemen yenilenir), Kaydet ve çık, Vazgeç, + Çizgi, Varsayılan, Kalınlık −/+ ve 7 renk
   (seçili katmanlara, seçim yoksa hepsine). Üstünde başlık / kayıt bildirimi / ipucu, sol
   altta 16-48 px önizleme normal / seçili / sönük zeminlerde. Katman eğrileri simgedeki
-  kalınlıkta (bevel) ve renkte (nesne rengi, düz ışık, şerit zemini) görünür; kutu ve dörtte
+  kalınlıkta (bevel; v0.51.0'da sabit ince) ve renkte (nesne rengi, düz ışık, şerit zemini) görünür; kutu ve dörtte
   bir ızgara POST_VIEW çizimi; görünüm ayarları çıkışta geri gelir. N paneli › BlendCAD:
   aynı eylemler, seçili katmanın renk / kalınlığı, genel kalınlık. Varsayılanla aynı kaydedilen
   simgenin kaydı silinir. Boş simge kaydedilmez. Test t94 (yeniden yazıldı), araç

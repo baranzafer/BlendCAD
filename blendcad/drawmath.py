@@ -272,6 +272,145 @@ def refine(anchor, p, ref_dirs, ref_pts, ref_segs, tol, tol_deg=3.0, shift=False
     return p, None
 
 
+# ---------------------------------------------------------------- desen sezgileri (v0.51.0)
+#
+# Figma / Inventor benzeri: çizilen parça, taslakta zaten olan bir parçanın aynası, tekrarı ya
+# da zincirin düzenli devamı olacaksa imleç o noktaya yapışır. Hepsi düzlem (u, v)
+# koordinatlarında; segs = [((u, v), (u, v), tür)] (tür "line" ya da "curve": eğrinin
+# kirişi). bpy'siz.
+
+PATTERN_ORDER = {"Ayna": 0, "Desen": 1, "Tekrar": 2}
+
+
+def _same(a, b, eps):
+    return abs(a[0] - b[0]) <= eps and abs(a[1] - b[1]) <= eps
+
+
+def _reflect(pt, o, d):
+    """pt'nin o'dan geçen d doğrultulu doğruya göre aynası."""
+    x, y = pt[0] - o[0], pt[1] - o[1]
+    t = x * d[0] + y * d[1]
+    return (o[0] + 2 * t * d[0] - x, o[1] + 2 * t * d[1] - y)
+
+
+def _rot(v, c, s_):
+    return (v[0] * c - v[1] * s_, v[0] * s_ + v[1] * c)
+
+
+def pattern_candidates(a, segs, chain=(), eps=None):
+    """Çapa a'dan çizilecek parçanın olası uçları: [(uv, tür, ayrıntı, bilgi)].
+
+    Ayna: a'da biten bir parçanın öbür ucu, a'dan geçen bir eksene (a'da biten bir doğru ya
+    da yatay / dikey) göre yansıtılır (okun ikinci çentiği). Tekrar: bir parçanın aynı boy ve
+    yönde kopyası a'dan başlar (merdiven, zikzak). Desen: zincirin son iki parçasındaki dönüş
+    açısı ve boy tekrarlanır (düzgün çokgen, yay gibi dizi).
+    """
+    a = (float(a[0]), float(a[1]))
+    if eps is None:
+        span = max([1.0] + [abs(v) for s in segs for pt in s[:2] for v in pt])
+        eps = 1e-6 * span
+    out = []
+    inc, axes = [], []
+    for A, B, kind in segs:
+        if _same(A, a, eps):
+            other = B
+        elif _same(B, a, eps):
+            other = A
+        else:
+            continue
+        if math.hypot(other[0] - a[0], other[1] - a[1]) <= eps:
+            continue
+        inc.append((other, (A, B)))
+        if kind == "line":
+            d = _dir(a, other)
+            axes.append((d, (A, B), "doğru"))
+    axes += [((1.0, 0.0), None, "yatay"), ((0.0, 1.0), None, "dikey")]
+    for other, src in inc:
+        for d, ax_seg, ax_kind in axes:
+            if ax_seg is not None and ax_seg == src:
+                continue
+            q = _reflect(other, a, d)
+            if math.hypot(q[0] - other[0], q[1] - other[1]) <= eps * 10:
+                continue                          # eksenin üstünde: aynası kendisi
+            if any(_same(q, o, eps * 10) for o, _s in inc):
+                continue                          # zaten çizilmiş
+            ux, uy = other[0] - a[0], other[1] - a[1]
+            wx, wy = q[0] - a[0], q[1] - a[1]
+            if abs(ux * wy - uy * wx) <= 1e-6 * (ux * ux + uy * uy):
+                continue                          # düz uzantı: Doğrusal kılavuzunun işi
+            L = max(math.hypot(other[0] - a[0], other[1] - a[1]), eps)
+            axis = ((a[0] - d[0] * L * 1.2, a[1] - d[1] * L * 1.2),
+                    (a[0] + d[0] * L * 1.2, a[1] + d[1] * L * 1.2))
+            out.append((q, "Ayna", ax_kind, {"src": [src], "lines": [axis, (other, q)]}))
+    for A, B, _kind in segs:
+        v = (B[0] - A[0], B[1] - A[1])
+        if math.hypot(*v) <= eps:
+            continue
+        for sg in (1.0, -1.0):
+            q = (a[0] + sg * v[0], a[1] + sg * v[1])
+            if any(_same(q, o, eps * 10) for o, _s in inc):
+                continue                          # var olan parçanın üstünden geri dönüş
+            if _same(A, a, eps) or _same(B, a, eps):
+                continue                          # kendi uzantısı / kendisi: Doğrusal kılavuzu
+            out.append((q, "Tekrar", "", {"src": [(A, B)], "lines": []}))
+    ch = [(float(x), float(y)) for x, y in chain]
+    if len(ch) >= 3 and _same(ch[-1], a, eps):
+        p0, p1, p2 = ch[-3], ch[-2], ch[-1]
+        v1 = (p1[0] - p0[0], p1[1] - p0[1])
+        v2 = (p2[0] - p1[0], p2[1] - p1[1])
+        n1, n2 = math.hypot(*v1), math.hypot(*v2)
+        if n1 > eps and n2 > eps:
+            c = (v1[0] * v2[0] + v1[1] * v2[1]) / (n1 * n2)
+            s_ = (v1[0] * v2[1] - v1[1] * v2[0]) / (n1 * n2)
+            if abs(s_) > 1e-6:                    # düz devam: Doğrusal kılavuzu zaten var
+                r = _rot(v2, c, s_)
+                k = n2 / n1                       # boy oranı da sürer (sarmal); eşitse düzgün
+                q = (a[0] + r[0] * k, a[1] + r[1] * k)
+                out.append((q, "Desen", f"{math.degrees(math.atan2(s_, c)):.0f}°",
+                            {"src": [(p0, p1), (p1, p2)], "lines": []}))
+    return out
+
+
+def pattern_snap(a, p, segs, tol, chain=()):
+    """İmlece tol içinde en yakın desen adayı: (uv, bilgi) ya da None."""
+    if a is None:
+        return None
+    best = None
+    for q, kind, detail, extra in pattern_candidates(a, segs, chain):
+        dd = math.hypot(q[0] - p[0], q[1] - p[1])
+        if dd > tol:
+            continue
+        key = (dd - tol * 0.25 * (2 - PATTERN_ORDER[kind]) / 2, PATTERN_ORDER[kind])
+        if best is None or key < best[0]:
+            label = kind + (f" ({detail})" if detail else "")
+            best = (key, q, dict(extra, kind=label, pattern=kind))
+    if best is None:
+        return None
+    return best[1], best[2]
+
+
+def equal_length(a, q, d, segs, tol):
+    """Doğrultu d üzerindeki q'nun boyu bir parçanın boyuna tol içinde yakınsa o boy:
+    (uv, kaynak parça) ya da None."""
+    if a is None or d is None:
+        return None
+    t = (q[0] - a[0]) * d[0] + (q[1] - a[1]) * d[1]
+    if t <= 0:
+        return None
+    best = None
+    for A, B, _kind in segs:
+        L = math.hypot(B[0] - A[0], B[1] - A[1])
+        if L <= 1e-12:
+            continue
+        e = abs(L - t)
+        if e <= tol and (best is None or e < best[0]):
+            best = (e, L, (A, B))
+    if best is None:
+        return None
+    L = best[1]
+    return (a[0] + d[0] * L, a[1] + d[1] * L), best[2]
+
+
 def _project_on_dir(anchor, p, d, fallback):
     if d is None:
         return fallback

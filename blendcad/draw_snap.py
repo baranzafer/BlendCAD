@@ -12,6 +12,8 @@ from . import constraints
 from . import core
 from . import drawmath as dm
 from . import surfmath as sfm
+
+PATTERN_K = 1.6      # desen sezgisi yakalama yarıçapı (kılavuz toleransının katı)
 from .draw_common import (
     ATTACH_KINDS, CLICK_SHAPES, COL_GUIDE, COL_SNAP, FIELDS, GRID_PX, GUIDE_PX, MAGNET_KINDS,
     MODIFY_TOOLS, PRIORITY, REF_PX,
@@ -430,6 +432,52 @@ class SnapMixin:
                 ref_segs.append(((ue - ut[0] * k, ve - ut[1] * k), (ue, ve), "ray"))
         return ref_pts, ref_dirs, ref_segs
 
+    def _pattern_segs(self, plane):
+        """Desen sezgileri için düzlemdeki parçalar (u, v) ve süren zincirin noktaları.
+
+        Kaydedilmiş tel kafes / gövde doğruları, hafızadaki taslak çizgileri (eğrilerin kirişi)
+        ve süren zincir. Düzlem ve kaynaklar değişmedikçe önbellekte."""
+        key = (id(self.refs), len(self.sketch), len(self.segs),
+               tuple(np.round(plane.o, 9)), tuple(np.round(plane.n, 9)),
+               tuple(np.round(plane.u, 9)))
+        hit = getattr(self, "_pat_cache", None)
+        if hit is not None and hit[0] == key:
+            return hit[1], hit[2]
+        tol = 1e-6 * (1.0 + float(np.abs(plane.o).max()))
+        out = []
+
+        def add(a, b, kind):
+            a = np.asarray(a, dtype=np.float64)
+            b = np.asarray(b, dtype=np.float64)
+            sc = tol * (1.0 + float(np.abs(a).max()) + float(np.abs(b).max()))
+            if abs(float(plane.dist(a))) > sc or abs(float(plane.dist(b))) > sc:
+                return
+            ua, va = plane.uv(a)
+            ub, vb = plane.uv(b)
+            out.append(((float(ua), float(va)), (float(ub), float(vb)), kind))
+        for a, b in self.refs.chords:
+            add(a, b, "line")
+        for st in self.sketch:
+            for sg in st.get("segs") or ():
+                P = sg["p"]
+                add(P[0], P[3], "line" if sg.get("kind") == "line" else "curve")
+        for sg in self.segs:
+            P = sg["p"]
+            add(P[0], P[3], "line" if sg.get("kind") == "line" else "curve")
+        if len(out) > 400:                           # çok kalabalık sahnede en yakınları
+            an = self._lock_anchor()
+            if an is not None:
+                au, av = plane.uv(an)
+                out.sort(key=lambda s_: min(abs(s_[0][0] - au) + abs(s_[0][1] - av),
+                                            abs(s_[1][0] - au) + abs(s_[1][1] - av)))
+                out = out[:400]
+        chain = []
+        if self.segs:
+            chain = [tuple(map(float, plane.uv(sg["p"][0]))) for sg in self.segs]
+            chain.append(tuple(map(float, plane.uv(self.segs[-1]["p"][3]))))
+        self._pat_cache = (key, out, chain)
+        return out, chain
+
     def _refs_sync(self, context):
         """Taslak / kaydedilmiş eğriler değiştiyse yakalama ve sınır referanslarını yeniler."""
         if self.dirty:
@@ -556,8 +604,34 @@ class SnapMixin:
                 prev = None
                 if pt is not None and guides:
                     prev = (float(np.dot(pt, plane.u)), float(np.dot(pt, plane.v)))
-                q, info = dm.refine(a_uv, plane.uv(p), ref_dirs, ref_pts, ref_segs, tol,
-                                    shift=self.shift, prev_dir=prev)
+                pat = None
+                pat_segs = []
+                if guides and a_uv is not None and not self.shift and \
+                        getattr(self, "snap_pattern", True):
+                    # v0.51.0: ayna / tekrar / desen (okun ikinci çentiği, merdiven, çokgen)
+                    pat_segs, chain_uv = self._pattern_segs(plane)
+                    pat = dm.pattern_snap(a_uv, plane.uv(p), pat_segs, tol * PATTERN_K,
+                                          chain_uv)
+                ref_q, ref_info = dm.refine(a_uv, plane.uv(p), ref_dirs, ref_pts, ref_segs,
+                                            tol, shift=self.shift, prev_dir=prev)
+                if pat is not None and pat[1]["pattern"] == "Tekrar" and ref_info and \
+                        ref_info.get("dir") is not None:
+                    # tekrar yatay / dikey / paralel bir doğrultudaysa o kılavuz + Eşit boy
+                    d_ = ref_info["dir"]
+                    w_ = (pat[0][0] - a_uv[0], pat[0][1] - a_uv[1])
+                    if abs(d_[0] * w_[1] - d_[1] * w_[0]) <= 1e-6 * (abs(w_[0]) + abs(w_[1])):
+                        pat = None
+                if pat is not None:
+                    q, info = pat
+                else:
+                    q, info = ref_q, ref_info
+                    if info is not None and info.get("dir") is not None and pat_segs and \
+                            not info.get("guides"):
+                        eq = dm.equal_length(a_uv, q, info["dir"], pat_segs, tol)
+                        if eq is not None:
+                            q = eq[0]
+                            info["kind"] += " + Eşit boy"
+                            info["src"] = [eq[1]]
                 if guides and (info is None or info.get("kind") == "Hiza"):
                     p2 = self._arc_continue(plane, plane.xyz(q) if info else p, tol,
                                             info.get("guides") if info else None)

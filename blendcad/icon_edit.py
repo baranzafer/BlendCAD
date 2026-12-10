@@ -26,7 +26,7 @@ FRAME = "Simge sınırı"          # (v0.49.0 sahneleri için: bu adla başlayan
 PROP = "blendcad_icon_edit"
 BACK = "blendcad_icon_back"
 FILE_NAME = "blendcad_icons.json"
-REF_PX = 24.0                   # düzenleyicide kalınlığın gösterildiği simge boyu (px)
+EDIT_BEVEL = 0.012              # düzenleyicide çizgilerin sabit (ince) yarı kalınlığı
 GRAY = (0.90, 0.90, 0.92)       # şerit rengi katmanların düzenleyicideki rengi
 BG = (0.135, 0.135, 0.145)
 
@@ -130,7 +130,8 @@ class BLENDCAD_IconStroke(bpy.types.PropertyGroup):
 
 
 def _style(ob):
-    """Katmanın düzenleyicideki görünüşü: eğri kalınlığı ve rengi simgedeki gibi."""
+    """Katmanın düzenleyicideki görünüşü: rengi simgedeki gibi, kalınlığı sabit ve ince
+    (v0.51.0: gerçek kalınlık görünümde yanıltıcıydı; o, önizleme kartında görünür)."""
     st = getattr(ob, "blendcad_icon", None)
     if st is None or ob.name.startswith(FRAME):
         return
@@ -140,9 +141,8 @@ def _style(ob):
     except Exception:
         pass
     if ob.type == "CURVE":
-        px = 2.0 * K / REF_PX                          # bir pikselin sahne boyu
-        ob.data.bevel_depth = 0.5 * 1.5 * stroke() * st.width * px
-        ob.data.bevel_resolution = 3
+        ob.data.bevel_depth = EDIT_BEVEL * K
+        ob.data.bevel_resolution = 2
         ob.data.use_fill_caps = True
 
 
