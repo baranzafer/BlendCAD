@@ -1,4 +1,4 @@
-# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.51.0)
+# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.52.0)
 
 > **Ad değişikliği (v0.27.0):** eklentinin görünen adı **BlendCAD** oldu. Paket kimliği
 > (`id = "blendcad"`), klasör adı, `blendcad.*` operatörleri ve `BLENDCAD_*` sınıfları
@@ -12,7 +12,7 @@ hangi dosyaya bakılacağını söyler.
 
 ## 0. Yeni sohbette nasıl başlanır
 
-Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/modest-noether-u7izb3`** dalı (v0.51.0; v0.43.1 `claude/focused-fermi-mcfxgu`, v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
+Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/modest-noether-u7izb3`** dalı (v0.52.0; v0.43.1 `claude/focused-fermi-mcfxgu`, v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
 - Eklenti `blendcad/` klasöründe, testler ve araçlar `devkit/` klasöründe.
 - **Ad (v0.40.0):** proje BlendCAD. Depo `baranzafer/mini-cad` → `baranzafer/blendcad`, paket /
   eklenti kimliği `mini_cad` → `blendcad`, operatörler `minicad.*` → `blendcad.*`, sınıflar
@@ -859,7 +859,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `ribbon_icons.py` | 435 | 3B / delik / vida / araç / düzlem / seçenek simgeleri; `icon_lines` / `icon_layers` önce kullanıcı simgesine bakar (`builtin_lines`: yalnız kod), `STROKE` kalınlık çarpanı, `catalog()` dosyadaki sıra |
 | `icon_store.py` | 173 | v0.50.0: kullanıcı simgeleri (JSON, bpy'siz): yalnız değiştirilen simgeler, katman başına çizgiler / renk / kalınlık; değişince yeniden okuma, bozuk dosyada kod simgeleri, `.bak` yedek |
 | `icon_raster.py` | 166 | v0.49.0: simgeyi uzaklık alanıyla alfa maskesine döker (numpy, yuvarlak uç / birleşim, tam kenar yumuşatma), GPU dokusu önbelleği, `draw()` |
-| `icon_edit.py` | 1086 | v0.49.0 / v0.50.0 / v0.51.0 (sabit ince görünüm): simge düzenleyici: geçici boş sahne, katman başına Bézier eğrisi (renk / kalınlık özelliği `Object.blendcad_icon`), görünümde araç çubuğu (modal `icon_bar`) ve önizleme kartı, kutu / ızgara çizimi, şerit sağ tık menüsü, tercihler kutusu |
+| `icon_edit.py` | 1086 | v0.49.0 / v0.50.0 / v0.52.0 (yalın çizgi görünüm): simge düzenleyici: geçici boş sahne, katman başına Bézier eğrisi (renk / kalınlık özelliği `Object.blendcad_icon`), görünümde araç çubuğu (modal `icon_bar`) ve önizleme kartı, kutu / ızgara çizimi, şerit sağ tık menüsü, tercihler kutusu |
 | `ribbon_actions.py` | 719 | Şerit düğmeleri → BlendCAD işlevleri: çizim araçları, operatörler, açılır panel pencereleri, aç / kapa, düğme durumu |
 | `ribbon_forms.py` | 846 | Araç pencereleri toolkit'i (bpy'siz): UI kurucusu, FormHost (olaylar, yazma, sürükleme, açılır liste, çizim) |
 | `ribbon_formspecs.py` | 1415 | Araç pencerelerinin içerikleri (eski N paneli içeriği yeni tasarımla) |
@@ -2109,6 +2109,11 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   Çizim düzlemi (virgül, pivot yazısı, menü; X X ile yönelimde eksen). Kes (Shift+K):
   görünümde çekilen çizgi ekranda kestiği taslak eğrilerini o noktada böler, kaydedilmiş
   eğrilere düğüm ekler. Yeni modüller `handles.py`, `draw_orient.py`, `draw_knife.py`; test t84.
+
+- **0.52.0:** **Simge düzenleyicide yalın çizgi** (kullanıcı: "kalınlık hiç tasvir
+  edilmesin, renklendirme de denklemden çıksın"). Katman eğrileri görünümde bevel'siz yalın
+  çizgi, hepsi aynı gri; kalınlık ve renk ayarları korunur ve yalnız önizleme kartında /
+  şeritte görünür (`icon_edit._style`; `EDIT_BEVEL` kaldırıldı). `bpy_icon_check.py` buna göre.
 
 - **0.51.0:** **Desen sezgileri ve düzenleyicide ince sabit çizgi** (kullanıcı: "düzenleme
   ekranında kalınlığın gösterimi gerçek dışı; yalnız renk ayrımı için tek, ince bir kalınlık

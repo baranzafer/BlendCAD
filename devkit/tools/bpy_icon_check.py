@@ -57,7 +57,7 @@ sc = C.window.scene
 check(sc.get("blendcad_icon_edit") == "LINE", "düzenleyici sahnesi açıldı")
 obs = [o for o in sc.objects]
 check(len(obs) == 1 and obs[0].type == "CURVE", "simge tek eğri katmanı")
-check(obs[0].data.bevel_depth > 0, "eğri görünümde ince sabit kalınlıkla gösteriliyor")
+check(obs[0].data.bevel_depth == 0, "eğri görünümde yalın çizgi (kalınlık gösterilmiyor)")
 items = icon_edit._bar_items(sc)
 ids = [it[1] for it in items if it[0] == "btn"]
 check(ids[:3] == ["save", "save_exit", "cancel"], "araç çubuğunda Kaydet / Kaydet ve çık / Vazgeç")
@@ -74,8 +74,8 @@ with C.temp_override(window=win):
 st = new[0].blendcad_icon
 check(st.use_color and abs(st.width - 1.2) < 1e-6, "renk ve kalınlık yalnız seçili katmanda")
 check(not obs[0].blendcad_icon.use_color, "seçili olmayan katman değişmedi")
-check(abs(new[0].data.bevel_depth - obs[0].data.bevel_depth) < 1e-9,
-      "düzenleyicide kalınlık gösterimi sabit (gerçek kalınlık önizleme kartında)")
+check(new[0].data.bevel_depth == 0 and tuple(new[0].color) == tuple(obs[0].color),
+      "renk ve kalınlık görünümde gösterilmiyor (yalnız önizleme kartında)")
 old_ver = icon_store.VERSION[0]
 with C.temp_override(window=win):
     msg = icon_edit.act(C, "save")

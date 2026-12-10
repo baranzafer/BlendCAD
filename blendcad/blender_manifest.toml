@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "blendcad"
-version = "0.51.0"
+version = "0.52.0"
 name = "BlendCAD"
 tagline = "Blender icinde CAD: eskiz, kisit, tel kafes ve yuzeyden kati"
 maintainer = "BlendCAD"
