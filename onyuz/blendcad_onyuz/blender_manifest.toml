@@ -1,0 +1,14 @@
+schema_version = "1.0.0"
+
+id = "blendcad_onyuz"
+version = "0.1.0"
+name = "BlendCAD Önyüz"
+tagline = "BlendCAD araçları için görünüm içi panel (yalnızca arayüz)"
+maintainer = "BlendCAD"
+type = "add-on"
+
+tags = ["Modeling", "User Interface"]
+
+blender_version_min = "4.5.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
