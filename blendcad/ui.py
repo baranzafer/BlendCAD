@@ -795,12 +795,6 @@ class BLENDCAD_Preferences(bpy.types.AddonPreferences):
         description="Bütün BlendCAD simgelerinin çizgi kalınlığı (çarpan). 0.8 varsayılan; "
         "1.0 eski kalınlık",
         default=0.8, min=0.4, max=1.6, step=5, precision=2, update=_on_icon_pref)
-    icon_file: bpy.props.StringProperty(
-        name="Simge dosyası (SVG)",
-        description="Bütün simge setinin tek SVG dosyası. Boş: kullanıcı klasöründeki "
-        "blendcad_icons.svg. Dosya kaydedilince şerit kendini yeniler",
-        subtype="FILE_PATH", default="", update=_on_icon_pref)
-
     def draw(self, context):
         layout = self.layout
         box = layout.box()

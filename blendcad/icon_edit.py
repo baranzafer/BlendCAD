@@ -1,29 +1,47 @@
-"""Simge düzenleyici (v0.49.0): şeritteki bir simgeyi Blender içinde eğri olarak düzenle.
+"""Simge düzenleyici (v0.50.0): şeritteki bir simgeyi Blender içinde düzenle.
 
 Şerit düğmesine sağ tık -> "Simgeyi düzenle": geçici, boş bir sahne açılır (asıl sahneye
-dokunulmaz, dış görünümde yalnızca simge vardır). Sınır kutusu zemine serilir, simge kutunun
-içinde Bézier eğrisi olarak durur. Eğriler, ağ (mesh) kenarları, yazı ve Grease Pencil
-çizgileri serbestçe düzenlenir / eklenir; "Kaydet" denince kutunun içindeki her şey yeni simge
-olur ve simge dosyasına (SVG) yazılır. Sol altta simge, şeritteki boylarında canlı görünür.
+dokunulmaz). Simge, sınır kutusunun (±1) içinde zemine serili Bézier eğrileri olarak durur;
+her eğri bir katmandır ve kendi rengi / kalınlığı olabilir. Görünümde altta her zaman görünen
+bir araç çubuğu vardır: Kaydet (anında şeride işler, düzenleyici açık kalır), Kaydet ve çık,
+Vazgeç, yeni çizgi, varsayılana dön, kalınlık −/+ ve renkler (seçili çizgilere; seçim yoksa
+hepsine). Sol altta simge şeritteki boylarında, normal / seçili / sönük zeminlerde canlı
+görünür. Aynı denetimler N paneli › BlendCAD sekmesinde de var.
 
-Simge dosyası dışarıdan da düzenlenebilir (Inkscape vb.); kaydedilince şerit kendini yeniler.
+Eğriler, ağ kenarları, yazı ve Grease Pencil çizgileri alınır. Değiştirilen simgeler
+icon_store (JSON) dosyasına yazılır; değişmeyenler koddan gelir.
 """
 
 import os
+import time
 
 import bpy
 from mathutils import Vector, geometry
 
-from . import icon_raster, icon_svg, ribbon_data, ribbon_icons
+from . import icon_raster, icon_store, ribbon_data, ribbon_icons
 
 K = 1.0                         # simge kutusunun yarı boyu (sahne birimi): kutu 2×2
 REACH = 1.6                     # bunun dışındaki çizgiler simgeye girmez (kutu = 1.0)
-FRAME = "Simge sınırı"
+FRAME = "Simge sınırı"          # (v0.49.0 sahneleri için: bu adla başlayan nesne alınmaz)
 PROP = "blendcad_icon_edit"
 BACK = "blendcad_icon_back"
-FILE_NAME = "blendcad_icons.svg"
+FILE_NAME = "blendcad_icons.json"
+REF_PX = 24.0                   # düzenleyicide kalınlığın gösterildiği simge boyu (px)
+GRAY = (0.90, 0.90, 0.92)       # şerit rengi katmanların düzenleyicideki rengi
+BG = (0.135, 0.135, 0.145)
 
-_STATE = {"handle": None, "segs": None, "ver": 0}
+SWATCHES = (
+    (None, "Şerit rengi (duruma göre açık / sönük / seçili)"),
+    ((0.97, 0.66, 0.22), "Turuncu"),
+    ((0.33, 0.60, 0.98), "Mavi"),
+    ((0.35, 0.78, 0.48), "Yeşil"),
+    ((0.93, 0.33, 0.31), "Kırmızı"),
+    ((0.98, 0.85, 0.25), "Sarı"),
+    ((1.0, 1.0, 1.0), "Beyaz"),
+)
+
+_STATE = {"draw": None, "view": None, "layers": None, "ver": 0, "shading": {},
+          "bar": [], "hover": None, "flash": None, "modal": False}
 
 
 # ---------------------------------------------------------------- tercihler / dosya
@@ -36,7 +54,12 @@ def _prefs():
         return None
 
 
-def default_path():
+PATH_OVERRIDE = [None]          # testler için
+
+
+def file_path():
+    if PATH_OVERRIDE[0]:
+        return PATH_OVERRIDE[0]
     try:
         d = bpy.utils.extension_path_user(__package__, path="", create=True)
     except Exception:
@@ -44,57 +67,30 @@ def default_path():
     return os.path.join(d, FILE_NAME)
 
 
-def file_path():
+def stroke():
     p = _prefs()
-    custom = getattr(p, "icon_file", "") if p else ""
-    return bpy.path.abspath(custom) if custom else default_path()
+    return float(getattr(p, "icon_stroke", 0.8)) if p else 0.8
 
 
 def sync_prefs(*_args):
-    """Tercihlerdeki kalınlığı ve dosya yolunu etkinleştir."""
-    p = _prefs()
-    ribbon_icons.STROKE = float(getattr(p, "icon_stroke", 0.8)) if p else 0.8
-    icon_svg.set_path(file_path())
+    ribbon_icons.STROKE = stroke()
+    icon_store.set_path(file_path())
     icon_raster.clear()
-    _redraw()
+    sc = _edit_scene()
+    if sc is not None:
+        for ob in sc.objects:
+            _style(ob)
+    redraw_all()
 
 
-def _redraw():
+def redraw_all():
+    """Bütün pencerelerdeki 3B görünümler (şerit, N paneli dahil) yeniden çizilsin."""
     try:
         for w in bpy.context.window_manager.windows:
             for a in w.screen.areas:
-                if a.type == "VIEW_3D":
-                    a.tag_redraw()
+                a.tag_redraw()
     except Exception:
         pass
-
-
-def export_file(path=None, keep_user=True):
-    """Bütün simge setini dosyaya yaz; keep_user: dosyada değiştirilmiş simgeler korunur."""
-    path = path or file_path()
-    user = {}
-    if keep_user and os.path.exists(path):
-        try:
-            user = {k: v[0] for k, v in icon_svg.parse(path).items() if v[1]}
-        except Exception:
-            user = {}
-    entries = []
-    for name, label in ribbon_icons.catalog():
-        if name in user:
-            entries.append((name, label, user[name], False))
-        else:
-            entries.append((name, label, ribbon_icons.builtin_lines(name), True))
-    icon_svg.write(path, entries)
-    icon_raster.clear()
-    return path
-
-
-def ensure_file():
-    path = file_path()
-    if not os.path.exists(path):
-        export_file(path, keep_user=False)
-    icon_svg.set_path(path)
-    return path
 
 
 def _title(name):
@@ -104,22 +100,66 @@ def _title(name):
     return name
 
 
-# ---------------------------------------------------------------- sahne <-> çizgiler
-
 def _edit_scene(context=None):
-    sc = (context or bpy.context).scene
+    try:
+        sc = (context or bpy.context).scene
+    except Exception:
+        return None
     return sc if sc is not None and sc.get(PROP) else None
 
 
-def _chains(segs, eps=1e-6):
-    return icon_svg.chains(segs, eps)
+# ---------------------------------------------------------------- katman özellikleri
+
+def _on_stroke(self, context):
+    ob = self.id_data
+    _style(ob)
+    _touch()
 
 
-def _build_curve(name, segs):
-    cu = bpy.data.curves.new("Simge " + name, "CURVE")
+class BLENDCAD_IconStroke(bpy.types.PropertyGroup):
+    use_color: bpy.props.BoolProperty(
+        name="Özel renk", default=False, update=_on_stroke,
+        description="Kapalı: şeridin simge rengi (duruma göre açık / sönük / seçili). "
+        "Açık: bu çizgi hep aşağıdaki renkte")
+    color: bpy.props.FloatVectorProperty(
+        name="Renk", subtype="COLOR", size=3, min=0.0, max=1.0,
+        default=(0.97, 0.66, 0.22), update=_on_stroke)
+    width: bpy.props.FloatProperty(
+        name="Kalınlık", description="Bu çizginin kalınlık çarpanı (genel kalınlığın üstüne)",
+        default=1.0, min=0.3, max=3.0, step=10, precision=2, update=_on_stroke)
+
+
+def _style(ob):
+    """Katmanın düzenleyicideki görünüşü: eğri kalınlığı ve rengi simgedeki gibi."""
+    st = getattr(ob, "blendcad_icon", None)
+    if st is None or ob.name.startswith(FRAME):
+        return
+    col = tuple(st.color) if st.use_color else GRAY
+    try:
+        ob.color = col + (1.0,)
+    except Exception:
+        pass
+    if ob.type == "CURVE":
+        px = 2.0 * K / REF_PX                          # bir pikselin sahne boyu
+        ob.data.bevel_depth = 0.5 * 1.5 * stroke() * st.width * px
+        ob.data.bevel_resolution = 3
+        ob.data.use_fill_caps = True
+
+
+def _touch():
+    sc = _edit_scene()
+    if sc is not None:
+        _refresh_preview(sc, None)
+    redraw_all()
+
+
+# ---------------------------------------------------------------- sahne <-> simge
+
+def _build_curve(label, pairs):
+    cu = bpy.data.curves.new(label, "CURVE")
     cu.dimensions = "3D"
     cu.resolution_u = 12
-    for ch in _chains(segs):
+    for ch in _chains(pairs):
         pts = [Vector((x * K, y * K, 0.0)) for x, y in ch]
         closed = len(pts) > 2 and (pts[0] - pts[-1]).length < 1e-5
         if closed:
@@ -133,17 +173,42 @@ def _build_curve(name, segs):
     return cu
 
 
-def _build_frame():
-    me = bpy.data.meshes.new(FRAME)
-    v = [(-K, -K, 0), (K, -K, 0), (K, K, 0), (-K, K, 0)]
-    # köşe imleri: kutunun dörtte biri (yerleşim için kılavuz)
-    t = K * 0.08
-    ticks = [(0, -K - t, 0), (0, -K + t, 0), (0, K - t, 0), (0, K + t, 0),
-             (-K - t, 0, 0), (-K + t, 0, 0), (K - t, 0, 0), (K + t, 0, 0)]
-    verts = v + ticks
-    edges = [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (6, 7), (8, 9), (10, 11)]
-    me.from_pydata(verts, edges, [])
-    return me
+def _chains(segs, eps=1e-6):
+    out = []
+    for i in range(0, len(segs) - 1, 2):
+        a, b = segs[i], segs[i + 1]
+        if out and abs(out[-1][-1][0] - a[0]) < eps and abs(out[-1][-1][1] - a[1]) < eps:
+            out[-1].append(b)
+        else:
+            out.append([a, b])
+    return out
+
+
+def _add_layer(sc, pairs, color=None, width=1.0, label=None):
+    n = sum(1 for o in sc.objects if not o.name.startswith(FRAME)) + 1
+    label = label or f"Çizgi {n}"
+    ob = bpy.data.objects.new(label, _build_curve(label, pairs))
+    sc.collection.objects.link(ob)
+    st = ob.blendcad_icon
+    st.use_color = color is not None
+    if color is not None:
+        st.color = color
+    st.width = width
+    _style(ob)
+    return ob
+
+
+def _fill_scene(sc, name, builtin=False):
+    for ob in list(sc.objects):
+        if not ob.name.startswith(FRAME):
+            data = ob.data
+            bpy.data.objects.remove(ob)
+            if data is not None and data.users == 0 and isinstance(data, bpy.types.Curve):
+                bpy.data.curves.remove(data)
+    layers = [(ribbon_icons.builtin_lines(name), None, 1.0)] if builtin else \
+        ribbon_icons.icon_layers(name)
+    obs = [_add_layer(sc, pairs, col, w) for pairs, col, w in layers if pairs]
+    return obs
 
 
 def _bezier_points(sp, mw, res):
@@ -229,34 +294,57 @@ def _object_segs(ob, depsgraph):
     return segs
 
 
-def scene_segs(scene, depsgraph):
-    """Kutunun çevresindeki bütün görünür çizgiler, [-1,1]² biriminde. (parçalar, dışarıda)"""
-    out, outside = [], 0
-    for ob in scene.objects:
-        if ob.name.startswith(FRAME) or not ob.visible_get():
-            continue
-        for i, xy in enumerate(_object_segs(ob, depsgraph)):
-            out.append((xy[0] / K, xy[1] / K))
-    keep = []
-    for i in range(0, len(out) - 1, 2):
-        a, b = out[i], out[i + 1]
+def _clip_pairs(pairs):
+    keep, outside = [], 0
+    for i in range(0, len(pairs) - 1, 2):
+        a = (pairs[i][0] / K, pairs[i][1] / K)
+        b = (pairs[i + 1][0] / K, pairs[i + 1][1] / K)
         if max(abs(a[0]), abs(a[1]), abs(b[0]), abs(b[1])) > REACH:
             outside += 1
             continue
         if abs(a[0] - b[0]) + abs(a[1] - b[1]) < 1e-6:
             continue
-        keep += [(round(a[0], 4), round(a[1], 4)), (round(b[0], 4), round(b[1], 4))]
+        keep.append([round(a[0], 4), round(a[1], 4), round(b[0], 4), round(b[1], 4)])
     return keep, outside
+
+
+def scene_icon(scene, depsgraph):
+    """Sahnedeki görünür çizgiler -> (simge sözlüğü, kutunun dışında kalan parça sayısı)."""
+    strokes, outside = [], 0
+    for ob in scene.objects:
+        if ob.name.startswith(FRAME) or not ob.visible_get():
+            continue
+        segs, out = _clip_pairs(_object_segs(ob, depsgraph))
+        outside += out
+        if not segs:
+            continue
+        st = getattr(ob, "blendcad_icon", None)
+        strokes.append({"segs": segs,
+                        "color": list(st.color) if st is not None and st.use_color else None,
+                        "width": float(st.width) if st is not None else 1.0})
+    return {"strokes": strokes}, outside
+
+
+def scene_segs(scene, depsgraph):
+    """Uyumluluk: düz nokta çiftleri ve dışarıda kalan sayısı."""
+    icon, outside = scene_icon(scene, depsgraph)
+    return icon_store.flat(icon), outside
+
+
+def _layers_of(icon):
+    return [(icon_store.flat({"strokes": [st]}), st["color"], st["width"])
+            for st in icon["strokes"]]
 
 
 # ---------------------------------------------------------------- canlı önizleme
 
 def _refresh_preview(scene, depsgraph):
     try:
-        _STATE["segs"] = scene_segs(scene, depsgraph)[0]
+        dg = depsgraph or bpy.context.evaluated_depsgraph_get()
+        _STATE["layers"] = _layers_of(scene_icon(scene, dg)[0])
     except Exception:
-        _STATE["segs"] = []
-    _STATE["ver"] = _STATE.get("ver", 0) + 1
+        _STATE["layers"] = []
+    _STATE["ver"] += 1
 
 
 @bpy.app.handlers.persistent
@@ -266,112 +354,417 @@ def _on_depsgraph(scene, depsgraph=None):
         _refresh_preview(scene, depsgraph)
 
 
-def _draw_overlay():
+# ---------------------------------------------------------------- görünüm: kutu ve ızgara
+
+def _draw_view():
     ctx = bpy.context
-    sc = _edit_scene(ctx)
-    if sc is None or ctx.region is None:
+    if _edit_scene(ctx) is None or ctx.region is None:
         return
-    import blf
-    from . import ribbon
-    from .blendcad import GPUPainter
-    name = sc[PROP]
-    segs = _STATE["segs"] or []
-    s = ctx.preferences.system.ui_scale or 1.0
-    p = GPUPainter(ctx.region.width, ctx.region.height)
     import gpu
+    from gpu_extras.batch import batch_for_shader
+    sh = gpu.shader.from_builtin("POLYLINE_UNIFORM_COLOR")
+
+    def lines(pts, col, w):
+        b = batch_for_shader(sh, "LINES", {"pos": pts})
+        sh.bind()
+        sh.uniform_float("viewportSize", (ctx.region.width, ctx.region.height))
+        sh.uniform_float("lineWidth", w)
+        sh.uniform_float("color", col)
+        b.draw(sh)
     gpu.state.blend_set("ALPHA")
-    sizes = (16, 20, 26, 34, 48)
-    pad = 12 * s
-    w = sum(sz * s for sz in sizes) + pad * (len(sizes) + 1)
-    h = 48 * s + 2 * pad + 18 * s
-    x0, y0 = 14 * s, 14 * s
-    p.rect(x0 + 2 * s, y0 - 3 * s, x0 + w + 2 * s, y0 + h - 3 * s, ribbon.COL_SHADOW, 8 * s)
-    p.rect(x0, y0, x0 + w, y0 + h, ribbon.COL_BG, 8 * s)
-    p.outline(x0, y0, x0 + w, y0 + h, ribbon.COL_BORDER, 8 * s, 1.0)
-    p.text(x0 + pad, y0 + h - 16 * s, f"Önizleme · {_title(name)} ({name})", ribbon.COL_TEXT_DIM,
-           int(9 * s))
-    x = x0 + pad
-    cy = y0 + pad + 24 * s
-    tag = ("__edit__", _STATE["ver"])
-    for sz in sizes:
-        d = sz * s
-        icon_raster.draw(tag, x + d / 2, cy, d, ribbon.COL_ICON, 1.5 * ribbon_icons.STROKE * (
-            1.0 if sz < 30 else sz / 30.0), segs=segs)
-        x += d + pad
-    # üstte yönerge
-    blf.size(0, int(11 * s))
-    blf.color(0, 0.92, 0.92, 0.94, 1.0)
-    txt = (f"Simge düzenleme: {_title(name)}  —  kutunun içini çiz / düzenle,  "
-           "N paneli › BlendCAD: Kaydet / Vazgeç")
-    blf.position(0, 20 * s, ctx.region.height - 70 * s, 0)
-    blf.draw(0, txt)
+    grid = []
+    for k in range(-3, 4):
+        t = k * K / 4
+        grid += [(t, -K, 0), (t, K, 0), (-K, t, 0), (K, t, 0)]
+    lines(grid, (1, 1, 1, 0.06), 1.0)
+    lines([(0, -K, 0), (0, K, 0), (-K, 0, 0), (K, 0, 0)], (1, 1, 1, 0.12), 1.0)
+    box = [(-K, -K, 0), (K, -K, 0), (K, -K, 0), (K, K, 0), (K, K, 0), (-K, K, 0),
+           (-K, K, 0), (-K, -K, 0)]
+    lines(box, (0.33, 0.60, 0.98, 0.9), 1.6)
     gpu.state.blend_set("NONE")
 
 
+# ---------------------------------------------------------------- görünüm: araç çubuğu + önizleme
+
+def _targets(sc):
+    obs = [o for o in sc.objects if not o.name.startswith(FRAME)]
+    sel = [o for o in obs if o.select_get()]
+    return sel or obs
+
+
+def _bar_items(sc):
+    """(tür, kimlik, metin / renk, ipucu) öğeleri; '|' ayraç."""
+    act = sc.view_layers[0].objects.active if sc.view_layers else None
+    st = getattr(act, "blendcad_icon", None) if act else None
+    w = st.width if st is not None else 1.0
+    items = [
+        ("btn", "save", "Kaydet", "Simgeyi kaydet, şeritte hemen görünsün (düzenleyici açık kalır)"),
+        ("btn", "save_exit", "Kaydet ve çık", "Kaydet ve asıl sahneye dön"),
+        ("btn", "cancel", "Vazgeç", "Kaydetmeden asıl sahneye dön"),
+        ("sep",), ("btn", "add", "+ Çizgi", "Yeni çizgi katmanı (Bézier) ekle"),
+        ("btn", "default", "Varsayılan", "Kodun varsayılan çizimine dön (kaydedince geçer)"),
+        ("sep",), ("lbl", None, "Kalınlık", None),
+        ("btn", "w-", "−", "Seçili çizgileri incelt (seçim yoksa hepsini)"),
+        ("val", None, f"{w:.2f}", None),
+        ("btn", "w+", "+", "Seçili çizgileri kalınlaştır (seçim yoksa hepsini)"),
+        ("sep",), ("lbl", None, "Renk", None),
+    ]
+    for k, (col, tip) in enumerate(SWATCHES):
+        items.append(("sw", k, col, tip))
+    return items
+
+
+def _paint_bar(p, region, s, sc):
+    from . import ribbon
+    items = _bar_items(sc)
+    fs = int(10 * s)
+    H = 28 * s
+    pad = 6 * s
+    widths = []
+    for it in items:
+        if it[0] == "sep":
+            widths.append(9 * s)
+        elif it[0] == "sw":
+            widths.append(H)
+        elif it[0] in ("lbl", "val"):
+            widths.append(p.measure(it[2], fs)[0] + 6 * s)
+        else:
+            widths.append(max(H, p.measure(it[2], fs)[0] + 18 * s))
+    W = sum(widths) + pad * (len(items) + 1)
+    x0 = max(8 * s, (region.width - W) / 2)
+    y0 = 14 * s
+    y1 = y0 + H + 2 * pad
+    p.rect(x0 + 2 * s, y0 - 3 * s, x0 + W + 2 * s, y1 - 3 * s, ribbon.COL_SHADOW, 8 * s)
+    p.rect(x0, y0, x0 + W, y1, ribbon.COL_BG, 8 * s)
+    p.outline(x0, y0, x0 + W, y1, ribbon.COL_BORDER, 8 * s, 1.0)
+    name = sc[PROP]
+    flash = _STATE["flash"]
+    head = f"Simge düzenleme · {_title(name)} ({name})"
+    if flash and time.monotonic() - flash[1] < 2.5:
+        head = flash[0]
+    p.text(x0 + 4 * s, y1 + 8 * s, head, ribbon.COL_TEXT, int(11 * s), bold=True)
+    rects = []
+    x = x0 + pad
+    by0, by1 = y0 + pad, y1 - pad
+    cy = (by0 + by1) / 2
+    for it, w in zip(items, widths):
+        kind = it[0]
+        r = (x, by0, x + w, by1)
+        hov = kind in ("btn", "sw") and _STATE["hover"] == (kind, it[1])
+        if kind == "sep":
+            p.rect(x + w / 2, by0 + 3 * s, x + w / 2 + 1, by1 - 3 * s, ribbon.COL_SEP, 0)
+        elif kind in ("lbl", "val"):
+            p.text(x + 3 * s, cy - 4 * s, it[2], ribbon.COL_TEXT if kind == "val" else
+                   ribbon.COL_TEXT_DIM, fs)
+        elif kind == "sw":
+            col = it[2]
+            c = (col + (1.0,)) if col else (0.30, 0.30, 0.33, 1.0)
+            m = 3 * s
+            p.rect(r[0] + m, r[1] + m, r[2] - m, r[3] - m, c, (w - 2 * m) / 2)
+            if col is None:
+                p.text(r[0] + w / 2 - 3 * s, cy - 4 * s, "Ş", ribbon.COL_TEXT, int(9 * s))
+            p.outline(r[0] + 1, r[1] + 1, r[2] - 1, r[3] - 1,
+                      ribbon.COL_ACCENT if hov else ribbon.COL_BORDER, w / 2, 1.2)
+            rects.append((r, it))
+        else:
+            main = it[1] in ("save", "save_exit")
+            bg = ribbon.COL_ACTIVE if main else (ribbon.COL_HOVER if hov else (0.19, 0.19, 0.21, 1))
+            if main and hov:
+                bg = (0.26, 0.50, 0.86, 1.0)
+            p.rect(r[0], r[1], r[2], r[3], bg, 5 * s)
+            if hov:
+                p.outline(r[0], r[1], r[2], r[3], ribbon.COL_ACCENT, 5 * s, 1.0)
+            tw = p.measure(it[2], fs)[0]
+            p.text((r[0] + r[2]) / 2 - tw / 2, cy - 4 * s, it[2], ribbon.COL_TEXT, fs)
+            rects.append((r, it))
+        x += w + pad
+    # ipucu
+    hv = _STATE["hover"]
+    for r, it in rects:
+        if hv == (it[0], it[1]) and it[3]:
+            p.text(x0 + 4 * s, y0 - 14 * s if y0 > 20 * s else y1 + 26 * s, it[3],
+                   ribbon.COL_TEXT_DIM, int(9 * s))
+    return (x0, y0, x0 + W, y1), rects
+
+
+def _paint_preview(p, s, top):
+    from . import ribbon
+    layers = _STATE["layers"] or []
+    sizes = (16, 20, 26, 34, 48)
+    pad = 10 * s
+    rows = (("Normal", ribbon.COL_BG, ribbon.COL_ICON),
+            ("Seçili", ribbon.COL_ACTIVE, ribbon.COL_TEXT),
+            ("Sönük", ribbon.COL_BG, ribbon.COL_ICON_DIM))
+    rh = 62 * s
+    lw = 46 * s
+    w = lw + sum(sz * s for sz in sizes) + pad * (len(sizes) + 1)
+    h = rh * len(rows) + pad + 18 * s
+    x0, y0 = 14 * s, top + 48 * s
+    p.rect(x0 + 2 * s, y0 - 3 * s, x0 + w + 2 * s, y0 + h - 3 * s, ribbon.COL_SHADOW, 8 * s)
+    p.rect(x0, y0, x0 + w, y0 + h, ribbon.COL_CARD, 8 * s)
+    p.outline(x0, y0, x0 + w, y0 + h, ribbon.COL_BORDER, 8 * s, 1.0)
+    p.text(x0 + pad, y0 + h - 15 * s, "Önizleme (şeritteki boylar)", ribbon.COL_TEXT_DIM,
+           int(9 * s))
+    tag = ("__edit__", _STATE["ver"])
+    for i, (label, bg, col) in enumerate(rows):
+        ry0 = y0 + pad / 2 + (len(rows) - 1 - i) * rh
+        cy = ry0 + rh / 2
+        p.text(x0 + pad, cy - 4 * s, label, ribbon.COL_TEXT_DIM, int(9 * s))
+        x = x0 + lw + pad
+        for sz in sizes:
+            d = sz * s
+            p.rect(x - 4 * s, cy - d / 2 - 4 * s, x + d + 4 * s, cy + d / 2 + 4 * s, bg, 4 * s)
+            icon_raster.draw(tag, x + d / 2, cy, d, col,
+                             1.5 * stroke() * max(1.0, sz / 30.0), layers=layers)
+            x += d + pad
+
+
+def _draw_overlay():
+    ctx = bpy.context
+    sc = _edit_scene(ctx)
+    region = ctx.region
+    if sc is None or region is None:
+        return
+    import gpu
+    from .blendcad import GPUPainter
+    s = ctx.preferences.system.ui_scale or 1.0
+    p = GPUPainter(region.width, region.height)
+    gpu.state.blend_set("ALPHA")
+    try:
+        box, rects = _paint_bar(p, region, s, sc)
+        _paint_preview(p, s, box[3])
+        bar = [((r[0] + region.x, r[1] + region.y, r[2] + region.x, r[3] + region.y), it)
+               for r, it in rects]
+        key = region.as_pointer()
+        _STATE["bar"] = [b for b in _STATE["bar"] if b[0] != key] + [(key, bar)]
+    except Exception as e:  # pragma: no cover
+        print("[BlendCAD] simge düzenleyici çizilemedi:", e)
+    gpu.state.blend_set("NONE")
+
+
+def _bar_hit(mx, my):
+    for _key, bar in _STATE["bar"]:
+        for r, it in bar:
+            if r[0] <= mx <= r[2] and r[1] <= my <= r[3]:
+                return it
+    return None
+
+
 def _handler_on():
-    if _STATE["handle"] is None:
-        _STATE["handle"] = bpy.types.SpaceView3D.draw_handler_add(
+    if _STATE["draw"] is None:
+        _STATE["draw"] = bpy.types.SpaceView3D.draw_handler_add(
             _draw_overlay, (), "WINDOW", "POST_PIXEL")
+        _STATE["view"] = bpy.types.SpaceView3D.draw_handler_add(
+            _draw_view, (), "WINDOW", "POST_VIEW")
     if _on_depsgraph not in bpy.app.handlers.depsgraph_update_post:
         bpy.app.handlers.depsgraph_update_post.append(_on_depsgraph)
 
 
 def _handler_off():
-    if _STATE["handle"] is not None:
-        bpy.types.SpaceView3D.draw_handler_remove(_STATE["handle"], "WINDOW")
-        _STATE["handle"] = None
+    if _STATE["draw"] is not None:
+        bpy.types.SpaceView3D.draw_handler_remove(_STATE["draw"], "WINDOW")
+        bpy.types.SpaceView3D.draw_handler_remove(_STATE["view"], "WINDOW")
+        _STATE["draw"] = _STATE["view"] = None
+    _STATE["bar"] = []
     if _on_depsgraph in bpy.app.handlers.depsgraph_update_post:
         bpy.app.handlers.depsgraph_update_post.remove(_on_depsgraph)
 
 
-# ---------------------------------------------------------------- aç / kapat
+# ---------------------------------------------------------------- eylemler
 
-def _view_top(context):
-    from mathutils import Quaternion
-    for area in context.screen.areas:
-        if area.type != "VIEW_3D":
-            continue
-        sp = area.spaces.active
-        r3 = sp.region_3d
-        r3.view_perspective = "ORTHO"
-        r3.view_rotation = Quaternion((1.0, 0.0, 0.0, 0.0))
-        r3.view_location = (0.0, 0.0, 0.0)
-        r3.view_distance = 3.2 * K
-        sp.show_region_ui = True
-        area.tag_redraw()
+def act(context, action, arg=None):
+    """Araç çubuğu / N paneli eylemleri. Dönüş: bildirim metni ya da None."""
+    sc = _edit_scene(context)
+    if sc is None:
+        return None
+    if action == "save":
+        return save_icon(context)
+    if action == "save_exit":
+        msg = save_icon(context)
+        close_editor(context, False)
+        return msg
+    if action == "cancel":
+        return close_editor(context, False)
+    if action == "add":
+        _mode_object(context)
+        for o in sc.objects:
+            o.select_set(False)
+        ob = _add_layer(sc, [(-0.5, 0.0), (0.5, 0.0)])
+        ob.select_set(True)
+        sc.view_layers[0].objects.active = ob
+        _touch()
+        return "Yeni çizgi eklendi: Tab ile düzenle"
+    if action == "default":
+        _mode_object(context)
+        _fill_scene(sc, sc[PROP], builtin=True)
+        _touch()
+        return "Varsayılan çizim yüklendi (Kaydet ile geçerli olur)"
+    if action in ("w-", "w+"):
+        d = 0.1 if action == "w+" else -0.1
+        for ob in _targets(sc):
+            st = ob.blendcad_icon
+            st.width = max(0.3, min(3.0, round(st.width + d, 2)))
+        return None
+    if action == "color":
+        col = SWATCHES[arg][0]
+        for ob in _targets(sc):
+            st = ob.blendcad_icon
+            st.use_color = col is not None
+            if col is not None:
+                st.color = col
+        return None
+    return None
 
 
-def open_editor(context, name):
-    if _edit_scene(context) is not None:
-        return "Zaten bir simge düzenleniyor: önce Kaydet ya da Vazgeç"
+def _flash(text):
+    _STATE["flash"] = (text, time.monotonic())
+
+
+def _mode_object(context):
     if context.mode != "OBJECT":
         try:
             bpy.ops.object.mode_set(mode="OBJECT")
         except Exception:
             pass
-    ensure_file()
+
+
+def save_icon(context):
+    sc = _edit_scene(context)
+    if sc is None:
+        return "Düzenlenen simge yok"
+    name = sc[PROP]
+    _mode_object(context)
+    icon, outside = scene_icon(sc, context.evaluated_depsgraph_get())
+    if not icon["strokes"]:
+        _flash("Simge boş: kaydedilmedi")
+        return "Simge boş: kaydedilmedi (kutunun içine çizgi çiz)"
+    icon_store.set_path(file_path())
+    same = _same_as_builtin(name, icon)
+    icon_store.put(name, None if same else icon)
+    icon_raster.clear()
+    msg = f"Kaydedildi: {_title(name)}" + (" (varsayılanla aynı)" if same else "")
+    if outside:
+        msg += f" · {outside} parça kutunun çok dışında, alınmadı"
+    _flash("✓ " + msg)
+    redraw_all()
+    return msg
+
+
+def _same_as_builtin(name, icon):
+    if len(icon["strokes"]) != 1:
+        return False
+    st = icon["strokes"][0]
+    if st["color"] is not None or abs(st["width"] - 1.0) > 1e-6:
+        return False
+    a = sorted(tuple(round(v, 3) for v in s) for s in st["segs"])
+    b = icon_store.from_pairs(ribbon_icons.builtin_lines(name))["strokes"][0]["segs"]
+    b = sorted(tuple(round(v, 3) for v in s) for s in b
+               if abs(s[0] - s[2]) + abs(s[1] - s[3]) > 1e-9)
+    if len(a) != len(b):
+        return False
+    return all(max(abs(u - v) for u, v in zip(x, y)) < 2e-3 for x, y in zip(a, b))
+
+
+# ---------------------------------------------------------------- aç / kapat
+
+def _setup_views(context):
+    from mathutils import Quaternion
+    for area in context.screen.areas:
+        if area.type != "VIEW_3D":
+            continue
+        sp = area.spaces.active
+        sh = sp.shading
+        key = sp.as_pointer()
+        if key not in _STATE["shading"]:
+            _STATE["shading"][key] = (sh.type, sh.light, sh.color_type, sh.background_type,
+                                      tuple(sh.background_color), sp.overlay.show_floor,
+                                      sp.overlay.show_axis_x, sp.overlay.show_axis_y)
+        sh.type = "SOLID"
+        sh.light = "FLAT"
+        sh.color_type = "OBJECT"
+        sh.background_type = "VIEWPORT"
+        sh.background_color = BG
+        sp.overlay.show_floor = False
+        sp.overlay.show_axis_x = sp.overlay.show_axis_y = False
+        r3 = sp.region_3d
+        r3.view_perspective = "ORTHO"
+        r3.view_rotation = Quaternion((1.0, 0.0, 0.0, 0.0))
+        r3.view_location = (0.0, 0.0, 0.0)
+        r3.view_distance = 3.4 * K
+        area.tag_redraw()
+
+
+def _restore_views(context):
+    for area in context.screen.areas:
+        if area.type != "VIEW_3D":
+            continue
+        sp = area.spaces.active
+        old = _STATE["shading"].pop(sp.as_pointer(), None)
+        if old is None:
+            continue
+        sh = sp.shading
+        try:
+            (sh.type, sh.light, sh.color_type, sh.background_type, bgc,
+             sp.overlay.show_floor, sp.overlay.show_axis_x, sp.overlay.show_axis_y) = old
+            sh.background_color = bgc
+        except Exception:
+            pass
+        area.tag_redraw()
+
+
+def start_bar(context, win=None):
+    """Araç çubuğunun tıklamalarını alan modal (görünümdeki bir alanda başlatılır)."""
+    if _STATE["modal"] or bpy.app.background:
+        return
+    win = win or context.window
+    for area in win.screen.areas:
+        if area.type == "VIEW_3D":
+            region = next((r for r in area.regions if r.type == "WINDOW"), None)
+            if region is None:
+                continue
+            with context.temp_override(window=win, area=area, region=region):
+                bpy.ops.blendcad.icon_bar("INVOKE_DEFAULT")
+            return
+
+
+def open_editor(context, name):
+    if _edit_scene(context) is not None:
+        return "Zaten bir simge düzenleniyor: önce Kaydet ya da Vazgeç"
+    _mode_object(context)
+    icon_store.set_path(file_path())
     win = context.window
     back = win.scene
     sc = bpy.data.scenes.new(f"BlendCAD simge · {name}")
     sc[PROP] = name
     sc[BACK] = back.name
     sc.unit_settings.system = "NONE"
-    fr = bpy.data.objects.new(FRAME, _build_frame())
-    fr.hide_select = True
-    fr.show_in_front = True
-    sc.collection.objects.link(fr)
-    cu = _build_curve(name, ribbon_icons.icon_lines(name))
-    ob = bpy.data.objects.new(f"Simge {name}", cu)
-    sc.collection.objects.link(ob)
+    obs = _fill_scene(sc, name)
     win.scene = sc
     for o in sc.objects:
         o.select_set(False)
-    ob.select_set(True)
-    sc.view_layers[0].objects.active = ob
-    _STATE["segs"] = ribbon_icons.icon_lines(name)
+    if obs:
+        sc.view_layers[0].objects.active = obs[0]
+    _STATE["layers"] = ribbon_icons.icon_layers(name)
     _STATE["ver"] += 1
+    _STATE["flash"] = None
     _handler_on()
-    _view_top(context)
+    _setup_views(context)
+    try:
+        start_bar(context)
+    except Exception as e:  # pragma: no cover
+        print("[BlendCAD] simge araç çubuğu hemen başlatılamadı:", e)
+    if not _STATE["modal"]:
+        win_ptr = win.as_pointer()
+
+        def later():
+            for w in bpy.context.window_manager.windows:
+                if w.as_pointer() == win_ptr:
+                    try:
+                        start_bar(bpy.context, w)
+                    except Exception as e:  # pragma: no cover
+                        print("[BlendCAD] simge araç çubuğu başlatılamadı:", e)
+            return None
+        bpy.app.timers.register(later, first_interval=0.05)
     return None
 
 
@@ -379,34 +772,18 @@ def close_editor(context, save):
     sc = _edit_scene(context)
     if sc is None:
         return "Düzenlenen simge yok"
-    name = sc[PROP]
-    msg = None
-    if context.mode != "OBJECT":
-        try:
-            bpy.ops.object.mode_set(mode="OBJECT")
-        except Exception:
-            pass
-    if save:
-        segs, outside = scene_segs(sc, context.evaluated_depsgraph_get())
-        path = ensure_file()
-        try:
-            icon_svg.replace(path, name, segs)
-        except KeyError:
-            export_file(path)
-            icon_svg.replace(path, name, segs)
-        icon_raster.clear()
-        msg = f"Simge kaydedildi: {_title(name)}"
-        if outside:
-            msg += f" ({outside} çizgi kutunun çok dışında kaldı, alınmadı)"
+    msg = save_icon(context) if save else "Simge düzenleme bırakıldı"
+    _mode_object(context)
     back = bpy.data.scenes.get(sc.get(BACK, "")) or next(
-        (s for s in bpy.data.scenes if s != sc), None)
+        (s for s in bpy.data.scenes if s != sc and not s.get(PROP)), None)
     if back is not None:
         context.window.scene = back
+    _restore_views(context)
     _remove_scene(sc)
     if not any(s.get(PROP) for s in bpy.data.scenes):
         _handler_off()
-    _redraw()
-    return msg or "Simge düzenleme bırakıldı"
+    redraw_all()
+    return msg
 
 
 def _remove_scene(sc):
@@ -431,13 +808,10 @@ def _remove_scene(sc):
 
 
 def reset_icon(name):
-    path = ensure_file()
-    try:
-        icon_svg.replace(path, name, ribbon_icons.builtin_lines(name), builtin=True)
-    except KeyError:
-        export_file(path)
+    icon_store.set_path(file_path())
+    icon_store.remove(name)
     icon_raster.clear()
-    _redraw()
+    redraw_all()
 
 
 # ---------------------------------------------------------------- şerit sağ tık menüsü
@@ -461,17 +835,11 @@ def ribbon_menu(rb, kind, ident):
     def reset():
         bpy.ops.blendcad.icon_reset("EXEC_DEFAULT", name=icon)
 
-    def folder():
-        bpy.ops.blendcad.icon_file("EXEC_DEFAULT", action="FOLDER")
-
     items = [
         {"head": f"Simge · {icon}"},
         {"id": "icon_edit", "text": "Simgeyi düzenle…", "icon": "PEN", "fn": edit},
         {"id": "icon_reset", "text": "Varsayılan simgeye dön", "icon": "SK_UNDO", "fn": reset,
-         "enabled": icon_svg.overridden(icon)},
-        {"sep": True},
-        {"id": "icon_folder", "text": "Simge dosyasını göster", "icon": "SKETCH_NEW",
-         "fn": folder},
+         "enabled": icon_store.get(icon) is not None},
     ]
     return cur["title"], icon, items
 
@@ -496,33 +864,84 @@ class BLENDCAD_OT_icon_edit(bpy.types.Operator):
         return {"FINISHED"}
 
 
-class BLENDCAD_OT_icon_save(bpy.types.Operator):
-    """Kutunun içindeki çizgileri yeni simge olarak kaydet ve asıl sahneye dön"""
-    bl_idname = "blendcad.icon_save"
-    bl_label = "Simgeyi kaydet"
-    bl_options = {"REGISTER"}
+class BLENDCAD_OT_icon_bar(bpy.types.Operator):
+    """Simge düzenleyicinin görünümdeki araç çubuğu"""
+    bl_idname = "blendcad.icon_bar"
+    bl_label = "Simge araç çubuğu"
+    bl_options = {"INTERNAL"}
 
-    @classmethod
-    def poll(cls, context):
-        return _edit_scene(context) is not None
+    def invoke(self, context, event):
+        if _STATE["modal"] or _edit_scene(context) is None:
+            return {"CANCELLED"}
+        _STATE["modal"] = True
+        context.window_manager.modal_handler_add(self)
+        return {"RUNNING_MODAL"}
 
-    def execute(self, context):
-        self.report({"INFO"}, close_editor(context, True))
+    def _end(self):
+        _STATE["modal"] = False
+        _STATE["hover"] = None
         return {"FINISHED"}
 
+    def modal(self, context, event):
+        if _edit_scene(context) is None:
+            return self._end()
+        et = event.type
+        if et in ("MOUSEMOVE", "INBETWEEN_MOUSEMOVE"):
+            it = _bar_hit(event.mouse_x, event.mouse_y)
+            h = (it[0], it[1]) if it else None
+            if h != _STATE["hover"]:
+                _STATE["hover"] = h
+                redraw_all()
+            return {"PASS_THROUGH"}
+        if et == "LEFTMOUSE":
+            it = _bar_hit(event.mouse_x, event.mouse_y)
+            if it is None:
+                return {"PASS_THROUGH"}
+            if event.value == "PRESS":
+                if it[0] == "sw":
+                    msg = act(context, "color", it[1])
+                else:
+                    msg = act(context, it[1])
+                if msg:
+                    self.report({"INFO"}, msg)
+                redraw_all()
+                if _edit_scene(context) is None:
+                    return self._end()
+            return {"RUNNING_MODAL"}
+        return {"PASS_THROUGH"}
 
-class BLENDCAD_OT_icon_cancel(bpy.types.Operator):
-    """Değişiklikleri kaydetmeden asıl sahneye dön"""
-    bl_idname = "blendcad.icon_cancel"
-    bl_label = "Vazgeç"
-    bl_options = {"REGISTER"}
+
+class BLENDCAD_OT_icon_act(bpy.types.Operator):
+    """Simge düzenleyici eylemi"""
+    bl_idname = "blendcad.icon_act"
+    bl_label = "Simge"
+    bl_options = {"REGISTER", "UNDO"}
+
+    action: bpy.props.StringProperty()
+    arg: bpy.props.IntProperty(default=0)
+
+    @classmethod
+    def description(cls, context, props):
+        return {"save": "Simgeyi kaydet, şeritte hemen görünsün",
+                "save_exit": "Kaydet ve asıl sahneye dön",
+                "cancel": "Kaydetmeden asıl sahneye dön",
+                "add": "Yeni çizgi katmanı ekle",
+                "default": "Kodun varsayılan çizimine dön",
+                "color": SWATCHES[props.arg][1] if 0 <= props.arg < len(SWATCHES) else "",
+                "bar": "Görünümdeki araç çubuğunu yeniden başlat"}.get(props.action, "")
 
     @classmethod
     def poll(cls, context):
         return _edit_scene(context) is not None
 
     def execute(self, context):
-        self.report({"INFO"}, close_editor(context, False))
+        if self.action == "bar":
+            _STATE["modal"] = False
+            start_bar(context)
+            return {"FINISHED"}
+        msg = act(context, self.action, self.arg)
+        if msg:
+            self.report({"INFO"}, msg)
         return {"FINISHED"}
 
 
@@ -533,54 +952,18 @@ class BLENDCAD_OT_icon_reset(bpy.types.Operator):
     bl_options = {"REGISTER"}
 
     name: bpy.props.StringProperty(name="Simge")
+    all: bpy.props.BoolProperty(name="Hepsi", default=False)
 
     def execute(self, context):
-        sc = _edit_scene(context)
-        if sc is not None and not self.name:
-            # düzenleyicide: eğriyi varsayılana çevir
-            name = sc[PROP]
-            for ob in list(sc.objects):
-                if not ob.name.startswith(FRAME):
-                    bpy.data.objects.remove(ob)
-            ob = bpy.data.objects.new(f"Simge {name}",
-                                      _build_curve(name, ribbon_icons.builtin_lines(name)))
-            sc.collection.objects.link(ob)
+        icon_store.set_path(file_path())
+        if self.all:
+            icon_store.reset_all()
+            icon_raster.clear()
+            redraw_all()
+            self.report({"INFO"}, "Bütün simgeler varsayılana döndü")
             return {"FINISHED"}
         reset_icon(self.name)
         self.report({"INFO"}, f"Varsayılan simge: {_title(self.name)}")
-        return {"FINISHED"}
-
-
-class BLENDCAD_OT_icon_file(bpy.types.Operator):
-    """Simge dosyası (SVG): klasörde göster, yeniden oluştur ya da yeniden yükle"""
-    bl_idname = "blendcad.icon_file"
-    bl_label = "Simge dosyası"
-    bl_options = {"REGISTER"}
-
-    action: bpy.props.EnumProperty(items=[
-        ("FOLDER", "Klasörde göster", "Simge dosyasının klasörünü aç (yoksa oluşturur)"),
-        ("EXPORT", "Dosyayı yenile", "Eksik simgeleri ekleyerek dosyayı yeniden yaz; "
-         "değiştirdiğin simgeler korunur"),
-        ("RESET", "Bütün simgeleri sıfırla", "Dosyayı varsayılan simgelerle baştan yaz"),
-        ("RELOAD", "Yeniden yükle", "Dosyayı hemen yeniden oku"),
-    ])
-
-    def execute(self, context):
-        if self.action == "FOLDER":
-            path = ensure_file()
-            bpy.ops.wm.path_open(filepath=os.path.dirname(path))
-        elif self.action == "EXPORT":
-            path = export_file()
-            self.report({"INFO"}, f"Simge dosyası yazıldı: {path}")
-        elif self.action == "RESET":
-            path = export_file(keep_user=False)
-            self.report({"INFO"}, f"Bütün simgeler varsayılana döndü: {path}")
-        else:
-            icon_svg.invalidate()
-            icon_raster.clear()
-        sync_prefs()
-        if icon_svg.last_error():
-            self.report({"WARNING"}, icon_svg.last_error())
         return {"FINISHED"}
 
 
@@ -597,52 +980,72 @@ class BLENDCAD_PT_icon_edit(bpy.types.Panel):
 
     def draw(self, context):
         lay = self.layout
-        name = _edit_scene(context)[PROP]
-        lay.label(text=_title(name), icon="GREASEPENCIL")
-        lay.label(text=name)
+        sc = _edit_scene(context)
+        name = sc[PROP]
+        lay.label(text=f"{_title(name)} ({name})", icon="GREASEPENCIL")
         row = lay.row(align=True)
-        row.scale_y = 1.5
-        row.operator("blendcad.icon_save", text="Kaydet", icon="CHECKMARK")
-        row.operator("blendcad.icon_cancel", text="Vazgeç", icon="X")
-        lay.operator("blendcad.icon_reset", text="Varsayılan çizime dön",
-                     icon="LOOP_BACK").name = ""
+        row.scale_y = 1.4
+        row.operator("blendcad.icon_act", text="Kaydet", icon="CHECKMARK").action = "save"
+        row.operator("blendcad.icon_act", text="Kaydet ve çık", icon="EXPORT").action = \
+            "save_exit"
+        lay.operator("blendcad.icon_act", text="Vazgeç", icon="X").action = "cancel"
+        row = lay.row(align=True)
+        row.operator("blendcad.icon_act", text="Çizgi ekle", icon="ADD").action = "add"
+        row.operator("blendcad.icon_act", text="Varsayılan", icon="LOOP_BACK").action = \
+            "default"
         p = _prefs()
         if p is not None:
-            lay.separator()
-            lay.prop(p, "icon_stroke", slider=True)
+            lay.prop(p, "icon_stroke", text="Genel kalınlık (bütün simgeler)", slider=True)
+        ob = context.object
+        box = lay.box()
+        if ob is not None and hasattr(ob, "blendcad_icon") and not ob.name.startswith(FRAME):
+            box.label(text=f"Katman: {ob.name}", icon="CURVE_BEZCURVE")
+            st = ob.blendcad_icon
+            box.prop(st, "width", slider=True)
+            box.prop(st, "use_color")
+            r = box.row()
+            r.enabled = st.use_color
+            r.prop(st, "color", text="")
+            sw = box.row(align=True)
+            for k, (col, _tip) in enumerate(SWATCHES):
+                op = sw.operator("blendcad.icon_act", text=_tip[:3])
+                op.action, op.arg = "color", k
+        else:
+            box.label(text="Bir çizgi seç: rengi / kalınlığı", icon="INFO")
         col = lay.column(align=True)
         col.scale_y = 0.8
-        col.label(text="Kutu ±1: simgenin sınırı", icon="INFO")
-        col.label(text="Eğri, ağ kenarı, yazı ve")
-        col.label(text="Grease Pencil çizgileri alınır")
-        col.label(text="Kalınlık / dolgu alınmaz")
+        col.label(text="Mavi kutu: simgenin sınırı (±1)")
+        col.label(text="Eğri, ağ, yazı, Grease Pencil alınır")
+        col.label(text="Renk / kalınlık seçili çizgilere")
+        lay.operator("blendcad.icon_act", text="Araç çubuğu görünmüyorsa",
+                     icon="FILE_REFRESH").action = "bar"
 
 
 def draw_prefs(layout, prefs):
     box = layout.box()
     box.label(text="Simgeler", icon="BRUSHES_ALL")
     box.prop(prefs, "icon_stroke", slider=True)
-    box.prop(prefs, "icon_file")
+    icon_store.set_path(file_path())
+    n = len(icon_store.all_icons())
     col = box.column(align=True)
-    col.label(text="Dosya: " + file_path())
-    if icon_svg.last_error():
+    col.label(text=f"Değiştirilmiş simge: {n}")
+    col.label(text="Kayıt: " + file_path())
+    if icon_store.last_error():
         col.alert = True
-        col.label(text=icon_svg.last_error()[:120], icon="ERROR")
-    row = box.row(align=True)
-    row.operator("blendcad.icon_file", text="Klasörde göster", icon="FILE_FOLDER").action = \
-        "FOLDER"
-    row.operator("blendcad.icon_file", text="Dosyayı yenile", icon="FILE_REFRESH").action = \
-        "EXPORT"
-    row.operator("blendcad.icon_file", text="Sıfırla", icon="LOOP_BACK").action = "RESET"
+        col.label(text=icon_store.last_error()[:120], icon="ERROR")
+    row = box.row()
+    row.enabled = n > 0
+    row.operator("blendcad.icon_reset", text="Bütün simgeleri varsayılana döndür",
+                 icon="LOOP_BACK").all = True
     box.label(text="Şeritte bir düğmeye sağ tık › Simgeyi düzenle", icon="INFO")
 
 
 classes = (
+    BLENDCAD_IconStroke,
     BLENDCAD_OT_icon_edit,
-    BLENDCAD_OT_icon_save,
-    BLENDCAD_OT_icon_cancel,
+    BLENDCAD_OT_icon_bar,
+    BLENDCAD_OT_icon_act,
     BLENDCAD_OT_icon_reset,
-    BLENDCAD_OT_icon_file,
     BLENDCAD_PT_icon_edit,
 )
 
@@ -656,12 +1059,14 @@ def _late_sync():
 
 @bpy.app.handlers.persistent
 def _on_load(*_args):
+    _STATE["modal"] = False
     _late_sync()
 
 
 def register():
     for c in classes:
         bpy.utils.register_class(c)
+    bpy.types.Object.blendcad_icon = bpy.props.PointerProperty(type=BLENDCAD_IconStroke)
     bpy.app.handlers.load_post.append(_on_load)
     try:
         sync_prefs()
@@ -674,7 +1079,8 @@ def unregister():
     if _on_load in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.remove(_on_load)
     _handler_off()
-    icon_svg.set_path(None)
+    icon_store.set_path(None)
     icon_raster.clear()
+    del bpy.types.Object.blendcad_icon
     for c in reversed(classes):
         bpy.utils.unregister_class(c)

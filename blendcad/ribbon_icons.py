@@ -504,7 +504,7 @@ STROKE = 0.8
 
 
 def builtin_lines(name):
-    """Kodda tanımlı simge (simge dosyasındaki değişiklikler hariç)."""
+    """Kodda tanımlı simge (kullanıcı değişiklikleri hariç)."""
     out = _icon(name)
     if out is not None:
         return out
@@ -513,16 +513,25 @@ def builtin_lines(name):
 
 
 def icon_lines(name):
-    """Simge dosyasında değiştirilmişse oradan, değilse koddan."""
-    from . import icon_svg
-    out = icon_svg.get(name)
-    if out is not None:
-        return out
+    """Kullanıcı simgeyi değiştirdiyse onun çizgileri, değilse koddaki."""
+    from . import icon_store
+    ic = icon_store.get(name)
+    if ic is not None:
+        return icon_store.flat(ic)
     return builtin_lines(name)
 
 
+def icon_layers(name):
+    """[(nokta çiftleri, renk ya da None, kalınlık çarpanı)]: renkli / kalın katmanlar için."""
+    from . import icon_store
+    ic = icon_store.get(name)
+    if ic is None:
+        return [(builtin_lines(name), None, 1.0)]
+    return [(icon_store.flat({"strokes": [st]}), st["color"], st["width"]) for st in ic["strokes"]]
+
+
 def builtin_names():
-    """Kodda tanımlı bütün simge adları (simge dosyası için)."""
+    """Kodda tanımlı bütün simge adları."""
     import os
     import re
     here = os.path.dirname(os.path.abspath(__file__))

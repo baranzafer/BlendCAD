@@ -1,4 +1,4 @@
-# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.49.0)
+# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.50.0)
 
 > **Ad değişikliği (v0.27.0):** eklentinin görünen adı **BlendCAD** oldu. Paket kimliği
 > (`id = "blendcad"`), klasör adı, `blendcad.*` operatörleri ve `BLENDCAD_*` sınıfları
@@ -12,7 +12,7 @@ hangi dosyaya bakılacağını söyler.
 
 ## 0. Yeni sohbette nasıl başlanır
 
-Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/modest-noether-u7izb3`** dalı (v0.49.0; v0.43.1 `claude/focused-fermi-mcfxgu`, v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
+Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/modest-noether-u7izb3`** dalı (v0.50.0; v0.43.1 `claude/focused-fermi-mcfxgu`, v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
 - Eklenti `blendcad/` klasöründe, testler ve araçlar `devkit/` klasöründe.
 - **Ad (v0.40.0):** proje BlendCAD. Depo `baranzafer/mini-cad` → `baranzafer/blendcad`, paket /
   eklenti kimliği `mini_cad` → `blendcad`, operatörler `minicad.*` → `blendcad.*`, sınıflar
@@ -856,10 +856,10 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `blendcad.py` | 426 | BlendCAD başlatıcı gizmo, şerit operatörü (`blendcad.workspace`), GPU ressamı, başlık düğmesi |
 | `ribbon.py` | 760 | bpy'siz şerit: yerleşim, olaylar, açılır liste, açıklama kartı, bildirim, başlatıcı çizimi |
 | `ribbon_data.py` | 624 | Şerit içeriği: sekmeler, gruplar, düğmeler, kart metinleri |
-| `ribbon_icons.py` | 435 | 3B / delik / vida / araç / düzlem / seçenek simgeleri; `icon_lines` önce simge dosyasına bakar (`builtin_lines`: yalnız kod), `STROKE` kalınlık çarpanı, `catalog()` dosyadaki sıra |
-| `icon_svg.py` | 612 | v0.49.0: bütün simge seti tek SVG'de (bpy'siz): yazma, okuma (path / şekil / dönüşüm), tek simge değiştirme, `data-src` ile değişmemiş simgeyi tanıma, dosya değişince yeniden okuma |
-| `icon_raster.py` | 120 | v0.49.0: simgeyi uzaklık alanıyla alfa maskesine döker (numpy, yuvarlak uç / birleşim, tam kenar yumuşatma), GPU dokusu önbelleği, `draw()` |
-| `icon_edit.py` | 680 | v0.49.0: simge düzenleyici: geçici boş sahne, sınır kutusu, simge Bézier eğrisi; eğri / ağ / yazı / Grease Pencil çizgilerini simgeye çevirme; canlı önizleme; şerit sağ tık menüsü; tercihler kutusu |
+| `ribbon_icons.py` | 435 | 3B / delik / vida / araç / düzlem / seçenek simgeleri; `icon_lines` / `icon_layers` önce kullanıcı simgesine bakar (`builtin_lines`: yalnız kod), `STROKE` kalınlık çarpanı, `catalog()` dosyadaki sıra |
+| `icon_store.py` | 173 | v0.50.0: kullanıcı simgeleri (JSON, bpy'siz): yalnız değiştirilen simgeler, katman başına çizgiler / renk / kalınlık; değişince yeniden okuma, bozuk dosyada kod simgeleri, `.bak` yedek |
+| `icon_raster.py` | 166 | v0.49.0: simgeyi uzaklık alanıyla alfa maskesine döker (numpy, yuvarlak uç / birleşim, tam kenar yumuşatma), GPU dokusu önbelleği, `draw()` |
+| `icon_edit.py` | 1086 | v0.49.0 / v0.50.0: simge düzenleyici: geçici boş sahne, katman başına Bézier eğrisi (renk / kalınlık özelliği `Object.blendcad_icon`), görünümde araç çubuğu (modal `icon_bar`) ve önizleme kartı, kutu / ızgara çizimi, şerit sağ tık menüsü, tercihler kutusu |
 | `ribbon_actions.py` | 719 | Şerit düğmeleri → BlendCAD işlevleri: çizim araçları, operatörler, açılır panel pencereleri, aç / kapa, düğme durumu |
 | `ribbon_forms.py` | 846 | Araç pencereleri toolkit'i (bpy'siz): UI kurucusu, FormHost (olaylar, yazma, sürükleme, açılır liste, çizim) |
 | `ribbon_formspecs.py` | 1415 | Araç pencerelerinin içerikleri (eski N paneli içeriği yeni tasarımla) |
@@ -2109,6 +2109,30 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   Çizim düzlemi (virgül, pivot yazısı, menü; X X ile yönelimde eksen). Kes (Shift+K):
   görünümde çekilen çizgi ekranda kestiği taslak eğrilerini o noktada böler, kaydedilmiş
   eğrilere düğüm ekler. Yeni modüller `handles.py`, `draw_orient.py`, `draw_knife.py`; test t84.
+
+- **0.50.0:** **Simge düzenleyici güçlendirildi, SVG kaldırıldı** (kullanıcı: "düzenleme
+  ekranında iptal / kaydet göremedim; Illustrator'da bir simgeyi değiştirip kaydedince
+  Blender'ı açtığımda bütün simgeler kaybolmuştu; iki seçeneğe gerek yok, Blender üzerinde
+  düzenleme yeterli; kalınlık ve renk ayarlayabilelim; kaydedince değişiklik anında
+  görünsün"). (1) **SVG dosyası kaldırıldı** (`icon_svg.py` silindi): Illustrator grup
+  dönüşümlerini koordinatlara gömüp data-* işaretlerini düşürüyor, simgeler "değişmiş" sayılıp
+  kutunun dışına kayıyordu. Yeni `icon_store.py`: yalnız değiştirilen simgeler,
+  `blendcad_icons.json` (kullanıcı uzantı klasörü); bozuk dosyada kod simgeleri + tercihlerde
+  hata, her kayıtta `.bak`. Eski SVG dosyası yok sayılır. (2) **Katmanlar:** simge çizgi
+  katmanlarından oluşur, her katmanın rengi (yok = şeridin simge rengi: duruma göre açık /
+  sönük / seçili) ve kalınlık çarpanı var. `icon_raster.compose`: renksiz katmanlar taban
+  maskesine (şerit rengiyle boyanır), renkli katmanlar ayrı RGBA dokuya ('over'); renkli
+  dokunun parlaklığı şerit durumuna göre (sönükte koyulaşır). (3) **Düzenleyici:** görünümün
+  altında her zaman görünen araç çubuğu (N paneline bağlı değil; modal `blendcad.icon_bar`
+  yalnız çubuğun üstündeki tıkları alır): Kaydet (düzenleyici açık kalır, şerit ve N paneli
+  hemen yenilenir), Kaydet ve çık, Vazgeç, + Çizgi, Varsayılan, Kalınlık −/+ ve 7 renk
+  (seçili katmanlara, seçim yoksa hepsine). Üstünde başlık / kayıt bildirimi / ipucu, sol
+  altta 16-48 px önizleme normal / seçili / sönük zeminlerde. Katman eğrileri simgedeki
+  kalınlıkta (bevel) ve renkte (nesne rengi, düz ışık, şerit zemini) görünür; kutu ve dörtte
+  bir ızgara POST_VIEW çizimi; görünüm ayarları çıkışta geri gelir. N paneli › BlendCAD:
+  aynı eylemler, seçili katmanın renk / kalınlığı, genel kalınlık. Varsayılanla aynı kaydedilen
+  simgenin kaydı silinir. Boş simge kaydedilmez. Test t94 (yeniden yazıldı), araç
+  `bpy_icon_check.py` (gerçek Blender; PNG ile araç çubuğu görüntüsü).
 
 - **0.49.0:** **Simgeler** (kullanıcı: "ikonlar tırtıklı, antialias yok gibi ve kalın; %20
   inceltelim. Tüm ikon seti font gibi tek bir vektör dosyasından yönetilsin; sağ tıkla 'ikonu
