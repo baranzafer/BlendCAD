@@ -106,6 +106,10 @@ class GPUPainter:
         self._line.uniform_float("color", col)
         batch.draw(self._line)
 
+    def icon(self, name, cx, cy, size, col, width):
+        from . import icon_raster
+        return icon_raster.draw(name, cx, cy, size, col, width)
+
     def tri(self, pts, col):
         batch = batch_for_shader(self._flat, "TRIS", {"pos": list(pts)})
         self._flat.bind()
@@ -333,6 +337,15 @@ class BLENDCAD_OT_workspace(bpy.types.Operator):
                 self._eat_rmb = True
                 return {"RUNNING_MODAL"}
             if rb.contains(mx, my):
+                hit = rb.hit(mx, my)
+                if hit and hit[0] in ("btn", "fly", "arrow"):
+                    from . import icon_edit
+                    m = icon_edit.ribbon_menu(rb, "fly" if hit[0] == "fly" else "btn", hit[1])
+                    if m is not None:
+                        rb.fly = None
+                        rb.menu.open(m[0], m[2], mx, my, m[1])
+                        self._eat_rmb = True
+                        area.tag_redraw()
                 return {"RUNNING_MODAL"}
             t = ribbon_ctx.HOVER["target"]
             if t is not None and _idle(context) and ribbon_ctx.open_menu(t, mx, my):

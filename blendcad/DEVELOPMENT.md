@@ -1,4 +1,4 @@
-# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.48.0)
+# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.49.0)
 
 > **Ad değişikliği (v0.27.0):** eklentinin görünen adı **BlendCAD** oldu. Paket kimliği
 > (`id = "blendcad"`), klasör adı, `blendcad.*` operatörleri ve `BLENDCAD_*` sınıfları
@@ -12,7 +12,7 @@ hangi dosyaya bakılacağını söyler.
 
 ## 0. Yeni sohbette nasıl başlanır
 
-Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/modest-noether-u7izb3`** dalı (v0.48.0; v0.43.1 `claude/focused-fermi-mcfxgu`, v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
+Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/modest-noether-u7izb3`** dalı (v0.49.0; v0.43.1 `claude/focused-fermi-mcfxgu`, v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
 - Eklenti `blendcad/` klasöründe, testler ve araçlar `devkit/` klasöründe.
 - **Ad (v0.40.0):** proje BlendCAD. Depo `baranzafer/mini-cad` → `baranzafer/blendcad`, paket /
   eklenti kimliği `mini_cad` → `blendcad`, operatörler `minicad.*` → `blendcad.*`, sınıflar
@@ -856,7 +856,10 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `blendcad.py` | 426 | BlendCAD başlatıcı gizmo, şerit operatörü (`blendcad.workspace`), GPU ressamı, başlık düğmesi |
 | `ribbon.py` | 760 | bpy'siz şerit: yerleşim, olaylar, açılır liste, açıklama kartı, bildirim, başlatıcı çizimi |
 | `ribbon_data.py` | 624 | Şerit içeriği: sekmeler, gruplar, düğmeler, kart metinleri |
-| `ribbon_icons.py` | 435 | 3B / delik / vida / araç / düzlem / seçenek simgeleri |
+| `ribbon_icons.py` | 435 | 3B / delik / vida / araç / düzlem / seçenek simgeleri; `icon_lines` önce simge dosyasına bakar (`builtin_lines`: yalnız kod), `STROKE` kalınlık çarpanı, `catalog()` dosyadaki sıra |
+| `icon_svg.py` | 612 | v0.49.0: bütün simge seti tek SVG'de (bpy'siz): yazma, okuma (path / şekil / dönüşüm), tek simge değiştirme, `data-src` ile değişmemiş simgeyi tanıma, dosya değişince yeniden okuma |
+| `icon_raster.py` | 120 | v0.49.0: simgeyi uzaklık alanıyla alfa maskesine döker (numpy, yuvarlak uç / birleşim, tam kenar yumuşatma), GPU dokusu önbelleği, `draw()` |
+| `icon_edit.py` | 680 | v0.49.0: simge düzenleyici: geçici boş sahne, sınır kutusu, simge Bézier eğrisi; eğri / ağ / yazı / Grease Pencil çizgilerini simgeye çevirme; canlı önizleme; şerit sağ tık menüsü; tercihler kutusu |
 | `ribbon_actions.py` | 719 | Şerit düğmeleri → BlendCAD işlevleri: çizim araçları, operatörler, açılır panel pencereleri, aç / kapa, düğme durumu |
 | `ribbon_forms.py` | 846 | Araç pencereleri toolkit'i (bpy'siz): UI kurucusu, FormHost (olaylar, yazma, sürükleme, açılır liste, çizim) |
 | `ribbon_formspecs.py` | 1415 | Araç pencerelerinin içerikleri (eski N paneli içeriği yeni tasarımla) |
@@ -2106,6 +2109,35 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   Çizim düzlemi (virgül, pivot yazısı, menü; X X ile yönelimde eksen). Kes (Shift+K):
   görünümde çekilen çizgi ekranda kestiği taslak eğrilerini o noktada böler, kaydedilmiş
   eğrilere düğüm ekler. Yeni modüller `handles.py`, `draw_orient.py`, `draw_knife.py`; test t84.
+
+- **0.49.0:** **Simgeler** (kullanıcı: "ikonlar tırtıklı, antialias yok gibi ve kalın; %20
+  inceltelim. Tüm ikon seti font gibi tek bir vektör dosyasından yönetilsin; sağ tıkla 'ikonu
+  güncelle' deyince boş sahnede ikon sınır kutusunun içinde eğri olarak açılsın, kaydedince yeni
+  ikon olsun; kontur kalınlığı bir yerden topluca"). (1) **Pürüzsüz çizim** (`icon_raster.py`):
+  simgeler artık her parça ayrı GPU çizgisi değil (birleşimlerde çentik / üst üste binme); her
+  pikselin çizgilere uzaklığından alfa maskesi (yuvarlak uç ve birleşim, tam kenar yumuşatma),
+  doku olarak önbellekte, renk çizerken (IMAGE_COLOR). Şerit, menü, formlar (`ribbon._icon`,
+  `GPUPainter.icon`) ve palet / kısıt simgeleri (`palette.draw_icon`). PIL önizleme ressamı
+  eski çizgi yolunu kullanır. (2) **Kalınlık** tercihi `icon_stroke` (varsayılan 0.8 = %20
+  ince, 0.4-1.6), düzenleyici panelinde de. (3) **Simge dosyası** (`icon_svg.py`): bütün set
+  tek SVG'de, hücre başına kesik çizgili 100×100 kutu + ad (Inkscape / Illustrator / Figma ile
+  düzenlenir). Simge `<g data-icon="AD">` grubunda; path (M L H V C S Q T A Z, göreli,
+  bitişik yay bayrakları), line / polyline / polygon / rect / circle / ellipse, iç içe
+  dönüşümler, gizli öğeler atlanır; kalınlık / dolgu yok sayılır. `data-src` kodun yazdığı
+  path'i tutar: değişmemiş simge kod simgesini kullanır (yeni sürümün düzeltmeleri eski dosya
+  yüzünden donmaz), değişen simge dosyadan gelir. Dosya kaydedilince en geç 1 sn'de şerit
+  yenilenir; bozuk dosyada kod simgeleri + tercihlerde hata. Konum: kullanıcı uzantı klasörü
+  (`extension_path_user`) / `blendcad_icons.svg` ya da tercihlerdeki `icon_file`. Tercihlerde
+  Klasörde göster / Dosyayı yenile (eksikleri ekler, değişenleri korur) / Sıfırla. (4)
+  **Simge düzenleyici** (`icon_edit.py`): şerit düğmesine ya da açılır listedeki türe sağ tık
+  → Simgeyi düzenle / Varsayılan simgeye dön / Simge dosyasını göster. Düzenle: geçici boş
+  sahne (asıl sahneye dokunulmaz), sınır kutusu (±1, kilitli), simge VECTOR tutamaçlı Bézier
+  eğrisi, üstten ortografik görünüm, N paneli açık. Eğriler (Bézier / poly / NURBS), ağ
+  tel + sınır kenarları (yazı, katı yüzlerin dış hattı), Grease Pencil (4.3+ ve eski)
+  çizgileri alınır; ±1.6 dışı atılır. Sol altta 16-48 px canlı önizleme (depsgraph
+  güncellemesinde hesaplanır). Kaydet / Vazgeç / Varsayılan çizime dön; dönüşte geçici
+  sahne, nesneleri ve verileri silinir. Test t94 (Blender'sız), araç `bpy_icon_check.py`
+  (gerçek Blender, 24 denetim).
 
 - **0.48.0:** **Dörtgen yamalar** (kullanıcı: "oluşan yüzeyler genel olarak sorunlu; yüzey
   oluşturmayı diğer programlar gibi, Alias gibi 4 kenarlı yapmalıyız"). (1) Yeni yöntem

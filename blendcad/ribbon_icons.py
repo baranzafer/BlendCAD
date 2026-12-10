@@ -499,9 +499,67 @@ def _icon(name):
     return None
 
 
-def icon_lines(name):
+# Simge çizgi kalınlığı çarpanı (tercihlerden; v0.49.0'da 1.0 -> 0.8, %20 ince)
+STROKE = 0.8
+
+
+def builtin_lines(name):
+    """Kodda tanımlı simge (simge dosyasındaki değişiklikler hariç)."""
     out = _icon(name)
     if out is not None:
         return out
     from . import palette          # 2B çizim simgeleri (gpu gerektirir)
     return palette.icon_lines(name)
+
+
+def icon_lines(name):
+    """Simge dosyasında değiştirilmişse oradan, değilse koddan."""
+    from . import icon_svg
+    out = icon_svg.get(name)
+    if out is not None:
+        return out
+    return builtin_lines(name)
+
+
+def builtin_names():
+    """Kodda tanımlı bütün simge adları (simge dosyası için)."""
+    import os
+    import re
+    here = os.path.dirname(os.path.abspath(__file__))
+    names = []
+    for fn in ("ribbon_icons.py", "palette.py"):
+        try:
+            with open(os.path.join(here, fn), encoding="utf-8") as f:
+                src = f.read()
+        except OSError:
+            continue
+        start = src.find("def icon_lines") if fn == "palette.py" else src.find("def _icon(")
+        body = src[start:]
+        end = body.find("\ndef ", 1)
+        body = body[:end] if end > 0 else body
+        for m in re.finditer(r'name == "([A-Z0-9_]+)"|name in \(([^)]*)\)', body):
+            if m.group(1):
+                names.append(m.group(1))
+            else:
+                names += re.findall(r'"([A-Z0-9_]+)"', m.group(2))
+    out = []
+    for n in names:
+        if n not in out:
+            out.append(n)
+    return out
+
+
+def catalog():
+    """[(ad, etiket)]: önce şeritteki sırayla (düğme adıyla), sonra kalan simgeler."""
+    from . import ribbon_data as data
+    out, seen = [], set()
+    for b in data.all_buttons():
+        for x in [b] + list(b["variants"]):
+            if x["icon"] not in seen:
+                seen.add(x["icon"])
+                out.append((x["icon"], x["title"]))
+    for n in builtin_names():
+        if n not in seen:
+            seen.add(n)
+            out.append((n, n))
+    return out

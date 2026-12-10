@@ -98,6 +98,10 @@ def draw_launcher(p, region_w, region_h, s, right_reserve=0.0, hover=False, acti
 
 
 def _icon(p, name, cx, cy, size, color, width=1.5):
+    from . import ribbon_icons
+    width = width * ribbon_icons.STROKE
+    if hasattr(p, "icon") and p.icon(name, cx, cy, size, color, width):
+        return                       # pürüzsüz doku simge (Blender'da GPUPainter)
     s = size * 0.5
     seg = [(cx + x * s, cy + y * s) for x, y in icon_lines(name)]
     p.lines(seg, color, width)

@@ -424,8 +424,12 @@ def icon_lines(name):
 
 
 def draw_icon(name, cx, cy, size, color, region, width=1.6):
+    from . import icon_raster, ribbon_icons
+    width = width * ribbon_icons.STROKE
+    if icon_raster.draw(name, cx, cy, size, color, width):
+        return
     s = size * 0.5
-    seg = [(cx + x * s, cy + y * s) for x, y in icon_lines(name)]
+    seg = [(cx + x * s, cy + y * s) for x, y in ribbon_icons.icon_lines(name)]
     _lines(seg, color, width, region)
 
 

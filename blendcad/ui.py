@@ -739,6 +739,11 @@ class BLENDCAD_MT_surf_method(bpy.types.Menu):
         lay.label(text="Tutamaçlar hiçbir metotta yüzeye yapışmaz", icon="INFO")
 
 
+def _on_icon_pref(self, context):
+    from . import icon_edit
+    icon_edit.sync_prefs()
+
+
 class BLENDCAD_Preferences(bpy.types.AddonPreferences):
     bl_idname = __package__
 
@@ -785,6 +790,17 @@ class BLENDCAD_Preferences(bpy.types.AddonPreferences):
         "Şerit işlevlere bağlanana kadar mevcut araçlara buradan ulaşılabilir",
         default=False)
 
+    icon_stroke: bpy.props.FloatProperty(
+        name="Simge çizgi kalınlığı",
+        description="Bütün BlendCAD simgelerinin çizgi kalınlığı (çarpan). 0.8 varsayılan; "
+        "1.0 eski kalınlık",
+        default=0.8, min=0.4, max=1.6, step=5, precision=2, update=_on_icon_pref)
+    icon_file: bpy.props.StringProperty(
+        name="Simge dosyası (SVG)",
+        description="Bütün simge setinin tek SVG dosyası. Boş: kullanıcı klasöründeki "
+        "blendcad_icons.svg. Dosya kaydedilince şerit kendini yeniler",
+        subtype="FILE_PATH", default="", update=_on_icon_pref)
+
     def draw(self, context):
         layout = self.layout
         box = layout.box()
@@ -793,6 +809,8 @@ class BLENDCAD_Preferences(bpy.types.AddonPreferences):
         box.prop(self, "header_button")
         box.prop(self, "hide_view_text")
         box.prop(self, "legacy_panels")
+        from . import icon_edit
+        icon_edit.draw_prefs(layout, self)
         box = layout.box()
         box.label(text="Çizim metodu (eğri ve yüzey)", icon="SNAP_FACE")
         box.prop(self, "surf_method")
