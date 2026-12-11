@@ -189,6 +189,16 @@ def _record_row(layout, context):
     sub.scale_x = 0.55
     sub.prop(context.scene, "blendcad_rec_seconds", text="")
     row.prop(context.scene, "blendcad_rec_shot", text="", icon="IMAGE_DATA")
+    from . import session_rec                      # v0.54.0: sürekli oturum kaydı
+    row = layout.row(align=True)
+    if session_rec.active():
+        row.alert = True
+        row.operator("blendcad.session_rec", icon="RECORD_ON",
+                     text=f"Oturum kaydediliyor · {session_rec.elapsed() / 60:.0f} dk · "
+                          f"{session_rec._S['errors']} hata (bitir ve paketle)")
+    else:
+        row.operator("blendcad.session_rec", icon="RECORD_OFF",
+                     text="Oturum kaydını başlat (Ctrl+Alt+Shift+R)")
 
 
 class _Sub:

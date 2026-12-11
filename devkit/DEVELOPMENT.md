@@ -1,4 +1,4 @@
-# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.53.0)
+# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.54.0)
 
 > **Ad değişikliği (v0.27.0):** eklentinin görünen adı **BlendCAD** oldu. Paket kimliği
 > (`id = "blendcad"`), klasör adı, `blendcad.*` operatörleri ve `BLENDCAD_*` sınıfları
@@ -12,7 +12,7 @@ hangi dosyaya bakılacağını söyler.
 
 ## 0. Yeni sohbette nasıl başlanır
 
-Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/modest-noether-u7izb3`** dalı (v0.53.0; v0.43.1 `claude/focused-fermi-mcfxgu`, v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
+Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/modest-noether-u7izb3`** dalı (v0.54.0; v0.43.1 `claude/focused-fermi-mcfxgu`, v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
 - Eklenti `blendcad/` klasöründe, testler ve araçlar `devkit/` klasöründe.
 - **Ad (v0.40.0):** proje BlendCAD. Depo `baranzafer/mini-cad` → `baranzafer/blendcad`, paket /
   eklenti kimliği `mini_cad` → `blendcad`, operatörler `minicad.*` → `blendcad.*`, sınıflar
@@ -846,6 +846,7 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `sweep.py` | 651 | **Profil Süpürme** (v0.26, bpy'siz, OCC): yol zinciri, profil yerleşimi, kenarı izleyen örgü (ThruSections), boru süpürme, açık profili dışarıdan kapatma |
 | `ui.py` | 841 | Operatörler, tercihler (`background`), `add_feature` (BODY ref) |
 | `curvemath.py` | 152 | bpy'siz eğri düzgünleştirme (kenetli / periyodik kübik spline) ve eğrilik |
+| `session_rec.py` | 455 | v0.54.0: Oturum kaydı — denemeler boyunca günlük / konsol / hatalar / tuşlar / operatörler / durum değişimleri satır satır diske (çökmede de kalır), başarısız yüzey ve işlemlerin girdi geometrisi JSON, hata anlarında ekran görüntüsü; bitince son durum, Blender raporları, sahne kopyası → tek zip (yol panoya, klasör açılır) |
 | `netmath.py` | 624 | v0.53.0, bpy / OCC'siz: Ana yüzey matematiği — segmentleri teğet sürekliliğe göre eğrilere zincirleme (`build_curves`), ağa dokunmayan kapalı döngüleri oyuk ağzı ayırma (`split_holes`), kesişimle iki yöne ayırma / sıralama (`families`), C2 yeniden parametreleme, Gordon ızgarası (`gordon_grid`), oyuk tabanı (eğim açılı içe kaydırma, `pocket_bottom`) |
 | `netsurf.py` | 329 | v0.53.0, OCC: ızgaradan tek B-spline yüzey (izoparametrik uydurma), oyuk ağzını izdüşürüp UV'de kırpma, regle duvarlar + taban, dudak yuvarlatma (`apply_lips`, aynalı kopyalar dahil), önbellek |
 | `quadpatch.py` | 560 | v0.48.0: dörtgen yamalara bölme (Alias gibi), bpy / OCC'siz: kenar ortaları, merkez araması (2B izdüşüm, eğri kollar), merkez yüksekliği / normali (çapraz Hermite eğrileri), kol normalleri (dönme-minimum çerçeve) |
@@ -2111,6 +2112,19 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   Çizim düzlemi (virgül, pivot yazısı, menü; X X ile yönelimde eksen). Kes (Shift+K):
   görünümde çekilen çizgi ekranda kestiği taslak eğrilerini o noktada böler, kaydedilmiş
   eğrilere düğüm ekler. Yeni modüller `handles.py`, `draw_orient.py`, `draw_knife.py`; test t84.
+
+- **0.54.0:** **Oturum kaydı** (kullanıcı: "hataları sana tek tek izah etmem zahmetli; ben
+  Blender'da denerken her şeyi kayıt altına alabilir misin?"). Yeni `session_rec.py`:
+  şerit › Araçlar › **Oturum kaydı** (aç / kapa), N paneli, Ctrl+Alt+Shift+R. Açıkken
+  `recorder.log`'a düşen her şey (BlendCAD günlüğü, konsol ve hata satırları — tee) ve gizli
+  bir dinleyici operatörün yakaladıkları (tuş / tık ve alanı, `wm.operators`'a düşen operatörler
+  ayarlarıyla, gövde / araç durum değişimleri) `kayit.txt`'ye hemen yazılır. `core._apply`
+  her hesap sonucunu, başarısız yüzey / işlemleri ve onların girdi geometrisini
+  (`geometri/*.json`: segmentler, yöntem, oyuk ayarları, toleranslar, aşamalar) kaydeder.
+  Hata satırlarında ekran görüntüsü (en çok 40, 4 sn arayla). Dosya açılınca kayıt sürer
+  (load_pre / load_post). Bitirince Blender raporları, hesap süreci günlüğü, sahnenin sıkıştırılmış
+  kopyası eklenir; klasör zip'lenir, yol panoya kopyalanır, klasör açılır. Kısa kayıt
+  (Ctrl+Alt+R) olduğu gibi duruyor. Araç `bpy_session_check.py`.
 
 - **0.53.0:** **Ana yüzey (eğri ağından tek yüzey) ve Oyuk** (kullanıcı: "4 kenarlı yamalarla
   tampon hava kanalı gibi ayrıntıları çizmek çok yorucu; diğer programlar nasıl yapıyor?";

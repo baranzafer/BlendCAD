@@ -26,10 +26,15 @@ RETRO_SECONDS = 60.0
 MAX_CHARS = 60000
 
 
+SINKS = []                                # v0.54.0: oturum kaydı (session_rec.write)
+
+
 def log(cat, msg):
     """BlendCAD'in kendi olay günlüğü (her zaman açık, hafif)."""
     try:
         _BUF.append((time.time(), cat, str(msg)[:500]))
+        for sink in SINKS:
+            sink(cat, str(msg)[:4000])
     except Exception:
         pass
 

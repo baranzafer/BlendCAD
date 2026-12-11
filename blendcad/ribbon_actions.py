@@ -294,6 +294,9 @@ def state(btn):
     if bid in SCENE_TOGGLES:
         prop, on = SCENE_TOGGLES[bid][:2]
         return getattr(sc, prop, None) == on
+    if bid == "SESSION_REC":                   # v0.54.0
+        from . import session_rec
+        return session_rec.active()
     op = draw_op()
     if bid == "OPT_SNAP":
         return bool(getattr(op, "snap_on", True)) if op is not None else True
@@ -552,6 +555,8 @@ def _dispatch(context, kind, ident):
         return _call(context, lambda: bpy.ops.blendcad.export_step("INVOKE_DEFAULT"))
     if ident == "DIAG":
         return _call(context, lambda: bpy.ops.blendcad.diag())
+    if ident == "SESSION_REC":              # v0.54.0
+        return _call(context, lambda: bpy.ops.blendcad.session_rec())
     if ident == "REC":
         return _call(context, lambda: bpy.ops.blendcad.record("INVOKE_DEFAULT"))
 

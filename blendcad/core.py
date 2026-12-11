@@ -1748,6 +1748,12 @@ def _apply(obj, job, res, cmd="build"):
     import time as _t
     props = obj.cad
     name = obj.name
+    try:                                           # v0.54.0: oturum kaydı
+        from . import session_rec
+        if session_rec.active():
+            session_rec.on_result(obj, job, res, cmd)
+    except Exception:
+        pass
     _log("hesap", f"{name}: {cmd} {'önizleme' if job.get('preview') else 'tam'} sonucu "
                   f"{'OK' if res.get('ok') else 'HATA: ' + str(res.get('error') or res.get('need_preview') and 'tam önizleme gerekli')}"
                   f" · {res.get('ms', 0):.0f} ms")

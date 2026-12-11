@@ -6,12 +6,13 @@ Tel kafes -> yüzeyler (ortak topoloji) -> katı gövde -> bevel.
 """
 
 from . import (analysis, blendcad, bool_overlay, compat, constraints, core, draw, extrude, fair, health, icon_edit, overlay, hole, kernel,
-               links, opacity, panels, pick, recorder,
+               links, opacity, panels, pick, recorder, session_rec,
                split, thread, ui, wire)
 
 
 def register():
     recorder.register()
+    session_rec.register()
     kernel.cleanup_old_sites()
     kernel.ensure_path()
     core.register()
@@ -59,4 +60,5 @@ def unregister():
     constraints.unregister()
     overlay.unregister()
     core.unregister()
+    session_rec.unregister()
     recorder.unregister()

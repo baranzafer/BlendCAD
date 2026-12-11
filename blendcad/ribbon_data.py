@@ -578,6 +578,12 @@ _TOOLS = [
         B("DIAG", "DIAG", "Tanı raporu",
           "Hesap motoru ve gövde durumunu, başarısızlık kaynağıyla raporlar.",
           ["Rapor panoya kopyalanır"]),
+        B("SESSION_REC", "REC", "Oturum kaydı",
+          "Denemelerin boyunca her şeyi kaydeder (hatalar, tuşlar, işlemler, başarısız "
+          "yüzeylerin geometrisi, hata anlarında ekran görüntüsü); bitince tek zip hazırlar.",
+          ["Bas: kayıt başlar (sağ üstte kırmızı)", "Normal çalış, hataları yaşa",
+           "Tekrar bas: zip hazırlanır, klasör açılır", "Zip'i sohbete ekle"],
+          key="Ctrl+Alt+Shift+R", toggle=True),
         B("REC", "REC", "Kayıt → Claude",
           "Birkaç saniyelik olay kaydı ve durum raporu hazırlar (hata bildirimi için).",
           ["Kaydı başlat", "Sorunu tekrar yap", "Raporu sohbete yapıştır"], key="Ctrl+Alt+R"),
