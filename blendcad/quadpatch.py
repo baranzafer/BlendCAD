@@ -271,8 +271,37 @@ def decompose(sd, normal, mid_normal=None):
     Her alt yama döngü yönünde 4 kenar: [ikinci yarı (i-1), ilk yarı (i), kol i (M_i → C),
     kol i-1 ters (C → M_{i-1})]. Bölünemezse ValueError."""
     n = len(sd)
-    # --- sınır örnekleri, normaller
-    Bs, Ns, side_of = [], [], []
+    o, z, e1, e2, poly, NB, _B = _frame(sd, normal)
+    nz = NB @ z
+    if float(nz.min()) < MIN_SLOPE_COS:
+        raise ValueError("yüzey ortalama düzlemine çok dik (yükseklik alanı değil)")
+    # --- kenar ortaları
+    halves, mids, tans, nrm = [], [], [], []
+    for i, side in enumerate(sd):
+        got = split_side(side)
+        if got is None:
+            raise ValueError("kenar noktaya inmiş")
+        a, b, m, T = got
+        halves.append((a, b))
+        mids.append(m)
+        tans.append(T)
+        nv = mid_normal(i, m) if mid_normal is not None else None
+        if nv is None:
+            nv = normal(i, _arc_frac(side, m))
+        nv = _unit(np.asarray(nv, dtype=np.float64))
+        if nv is not None and float(np.dot(nv, z)) < 0:
+            nv = -nv
+        nrm.append(nv)
+    if any(v is None for v in nrm) or any(t is None for t in tans):
+        raise ValueError("kenar ortası normali tanımsız")
+    return _center_split(sd, normal, o, z, e1, e2, poly, halves, mids, tans, nrm)
+
+
+def _frame(sd, normal):
+    """Döngünün ortalama düzlemi ve o düzleme izdüşen sınır çokgeni:
+    (o, z, e1, e2, çokgen (K×2), sınır normalleri (K×3), sınır noktaları (K×3)).
+    Katlanırsa ValueError."""
+    Bs, Ns = [], []
     for i, side in enumerate(sd):
         P = [_cubic4(sg["p"]) for sg in side]
         pts = []
@@ -290,7 +319,6 @@ def decompose(sd, normal, mid_normal=None):
             f = (s * L - cum[k - 1]) / max(cum[k] - cum[k - 1], 1e-300)
             Bs.append(pts[k - 1] + f * (pts[k] - pts[k - 1]))
             Ns.append(normal(i, float(s)))
-            side_of.append(i)
     B = np.array(Bs)
     NB = np.array(Ns)
     o = B.mean(axis=0)
@@ -311,30 +339,28 @@ def decompose(sd, normal, mid_normal=None):
     poly = np.stack([(B - o) @ e1, (B - o) @ e2], axis=1)
     if not _simple(poly):
         raise ValueError("döngü ortalama düzlemine katlanmadan izdüşmüyor")
-    nz = NB @ z
-    if float(nz.min()) < MIN_SLOPE_COS:
-        raise ValueError("yüzey ortalama düzlemine çok dik (yükseklik alanı değil)")
-    hB = (B - o) @ z
-    gB = -np.stack([NB @ e1, NB @ e2], axis=1) / nz[:, None]      # yükseklik eğimi
-    # --- kenar ortaları
-    halves, mids, tans, nrm = [], [], [], []
-    for i, side in enumerate(sd):
-        got = split_side(side)
-        if got is None:
-            raise ValueError("kenar noktaya inmiş")
-        a, b, m, T = got
-        halves.append((a, b))
-        mids.append(m)
-        tans.append(T)
-        nv = mid_normal(i, m) if mid_normal is not None else None
-        if nv is None:
-            nv = normal(i, _arc_frac(side, m))
-        nv = _unit(np.asarray(nv, dtype=np.float64))
-        if nv is not None and float(np.dot(nv, z)) < 0:
-            nv = -nv
-        nrm.append(nv)
-    if any(v is None for v in nrm) or any(t is None for t in tans):
-        raise ValueError("kenar ortası normali tanımsız")
+    return o, z, e1, e2, poly, NB, B
+
+
+def _fits(poly, Q):
+    """2B eğri noktaları Q (uçları sınırda) bölgenin içinde ve sınırı kesmiyor mu?"""
+    if not _inside_all(poly, Q[1:-1]):
+        return False
+    # ilk parça (sınırdaki uçtan) denetlenmez: sınır çokgeni eğrinin kirişleri, gerçek
+    # kenar ortası kirişin hafif dışında kalabiliyor
+    return not _cross_any(Q[1:-1], Q[2:], poly, np.roll(poly, -1, axis=0))
+
+
+def _lift(v2, nv, z, e1, e2):
+    """2B vektörü nv normalli teğet düzleme kaldırır (3B, boyu 2B boyundan uzar)."""
+    d = v2[0] * e1 + v2[1] * e2
+    dz = -float(np.dot(d, nv)) / float(np.dot(z, nv))
+    return d + dz * z
+
+
+def _center_split(sd, normal, o, z, e1, e2, poly, halves, mids, tans, nrm):
+    """Merkezli bölme (v0.48.0): N kenar ortasından tek merkeze N kol."""
+    n = len(sd)
     M = np.array(mids)
     m2 = np.stack([(M - o) @ e1, (M - o) @ e2], axis=1)
     corner = np.array([_cubic4(side[0]["p"])[0] for side in sd])
@@ -363,14 +389,8 @@ def decompose(sd, normal, mid_normal=None):
     def curve_pts(P, k=14):
         return _bez_many(P, k)
 
-    edge_a, edge_b = poly, np.roll(poly, -1, axis=0)
-
     def fits(Q):
-        if not _inside_all(poly, Q[1:-1]):
-            return False
-        # ilk parça (sınırdaki uçtan) denetlenmez: sınır çokgeni eğrinin kirişleri, gerçek
-        # kenar ortası kirişin hafif dışında kalabiliyor
-        return not _cross_any(Q[1:-1], Q[2:], edge_a, edge_b)
+        return _fits(poly, Q)
 
     def best_spoke(i, c):
         """Sınırı kesmeyen en uzun dik çıkışlı kol: (P, varış yönü, noktalar) | None."""
@@ -453,10 +473,7 @@ def decompose(sd, normal, mid_normal=None):
     # Hermite "çapraz eğrileri". Her eğrinin 2B'de merkeze en yakın noktası alınır; yükseklik
     # bunların ortalaması, normal eğri teğetlerine en dik yön (küre üzerinde tam)
     def lift(v2, nv):
-        """2B vektörü nv normalli teğet düzleme kaldırır (3B, boyu 2B boyundan uzar)."""
-        d = v2[0] * e1 + v2[1] * e2
-        dz = -float(np.dot(d, nv)) / float(np.dot(z, nv))
-        return d + dz * z
+        return _lift(v2, nv, z, e1, e2)
     cnorm = []
     for i in range(n):
         pr = (i - 1) % n
@@ -558,3 +575,208 @@ def _arc_frac(side, p):
     S = np.array(S)
     k = int(np.argmin(np.linalg.norm(S - p, axis=1)))
     return L[k] / max(L[-1], 1e-300)
+
+
+# ---------------------------------------------------------------- kesitle bölme (v0.55.0)
+# Merkezli bölme ince kuyruklu / uzun dallı döngülerde merkez bulamıyor (kuyruğun ucundaki
+# kenarın kolu kuyruğun içinden merkeze kıvrılamıyor; oturum kaydı, Civic tampon köşesi).
+# Tasarımcının elle yaptığı gibi tek bir kesit eğrisi döngüyü iki dörtgene böler:
+#   * 6 kenar: köşe i → karşı köşe i+3 (3 + 3 kenar, her yanda kesitle 4),
+#   * 5 kenar: köşe i → karşı kenarın (i+2) ortası (2 kenar + yarım, yarım + 2 kenar).
+# Kesit boyunca iki alt yama kollardaki gibi aynı normal tablosunu (Spoke) kullanır: G1.
+
+CUT_OUTS = (0.40, 0.28, 0.18, 0.10)   # kesit uç tutamağı (kiriş oranı), sığmazsa kısaltılır
+CUT_MIN_SPLIT = 12.0                  # kesitin sınırla yaptığı açı en az (derece)
+CUT_FRACS = (0.5, 0.4, 0.6, 0.3, 0.7)   # 5 kenar: karşı kenarda kesit ucu (yay oranı)
+CUT_OFFMID = 20.0                     # ortadan uzaklaşma cezası (derece / oran)
+CUT_SHEPARD = 3.0                     # kesit normali: sınır normallerinin 1/d^p ağırlığı
+CUT_LOOK = 2                          # köşe yönü: köşeden bu kadar sınır örneği öteye
+
+
+def _ang(a, b):
+    """2B a'dan b'ye saat yönünün tersine açı (radyan, [0, 2π))."""
+    return math.atan2(a[0] * b[1] - a[1] * b[0], float(np.dot(a, b))) % (2.0 * math.pi)
+
+
+def decompose_cut(sd, normal, mid_normal=None):
+    """5 / 6 kenarlı döngüyü tek kesitle iki 4 kenarlı alt yamaya bölme adayları, iyiden
+    kötüye (her biri decompose ile aynı sözlük; "center" None, "cut" (köşe, karşı kenar /
+    köşe)). Kurulunca katlanan aday atlanır (Builder._quads). Aday yoksa ValueError."""
+    n = len(sd)
+    if n not in (5, 6):
+        raise ValueError("kesitle bölme yalnız 5 / 6 kenarlı döngüde")
+    o, z, e1, e2, poly, NB, B = _frame(sd, normal)
+    if float((NB @ z).min()) < MIN_SLOPE_COS:
+        raise ValueError("yüzey ortalama düzlemine çok dik (yükseklik alanı değil)")
+    size = float(np.max(np.ptp(poly, axis=0)))
+    ccw = float(np.sum(poly[:, 0] * np.roll(poly[:, 1], -1) -
+                       poly[:, 1] * np.roll(poly[:, 0], -1))) > 0
+
+    def to2(v):
+        return np.array([float(v @ e1), float(v @ e2)])
+
+    def u2(v):
+        v = to2(v)
+        ln = float(np.linalg.norm(v))
+        return v / ln if ln > 1e-30 else None
+
+    def inward(p2, d):
+        """d 2B yönü p2'den bölgenin içine bakıyor mu?"""
+        return _inside(poly, p2 + 1e-3 * size * d)
+
+    corner = [_cubic4(side[0]["p"])[0] for side in sd]
+
+    def corner_end(k, toward):
+        """Köşe k'de içeri bakan kesit yönü (açıortay, karşı uca doğru yatırılmış) ve
+        kesitin iki yanında kalan açılar (derece)."""
+        # yönler köşeden kenar boyunun ~%8'i ötedeki sınır noktasına (uç türevi kancalı
+        # tutamaçta yanıltıyordu)
+        K = len(poly) // n
+        c = poly[k * K]
+        tout = _unit(poly[k * K + CUT_LOOK] - c)
+        back = _unit(poly[(k * K - CUT_LOOK) % len(poly)] - c)
+        if tout is None or back is None:
+            return None
+        a, b = (tout, back) if ccw else (back, tout)
+        full = _ang(a, b)                          # iç açı
+        bis = np.array([math.cos(full / 2), math.sin(full / 2)])
+        bis = np.array([a[0] * bis[0] - a[1] * bis[1], a[1] * bis[0] + a[0] * bis[1]])
+        d = _unit(bis + toward)
+        if d is None or not inward(to2(corner[k] - o), d):
+            d = bis
+        s1 = _ang(a, d)
+        return d, math.degrees(min(s1, full - s1))
+
+    cands = []
+    pairs = [(i, (i + 3) % n, None) for i in range(3)] if n == 6 else         [(i, (i + 2) % n, f) for i in range(5) for f in CUT_FRACS]
+    for i, j, frac in pairs:
+        A3 = corner[i]
+        if n == 6:
+            B3 = corner[j]
+            half = None
+        else:
+            half = split_side(sd[j], frac, snap=0.04)
+            if half is None:
+                continue
+            B3 = half[2]
+        A2, B2 = to2(A3 - o), to2(B3 - o)
+        ch = B2 - A2
+        L2 = float(np.linalg.norm(ch))
+        if L2 < 1e-9 * max(size, 1e-30):
+            continue
+        ch = ch / L2
+        ga = corner_end(i, ch)
+        if ga is None:
+            continue
+        dA, sA = ga
+        if n == 6:
+            gb = corner_end(j, -ch)
+            if gb is None:
+                continue
+            dB, sB = gb
+        else:
+            T = u2(half[3])
+            if T is None:
+                continue
+            q = np.array([-T[1], T[0]])
+            if not inward(B2, q):
+                q = -q
+            dB = _unit(q - ch)                      # dik çıkış, karşı uca yatırılmış
+            if dB is None or not inward(B2, dB):
+                dB = q
+            a = math.degrees(math.acos(min(1.0, max(-1.0, float(np.dot(T, dB))))))
+            sB = min(a, 180.0 - a)
+        qual = min(sA, sB)
+        if qual < CUT_MIN_SPLIT:
+            continue
+        for out in CUT_OUTS:
+            P2 = np.array([A2, A2 + out * L2 * dA, B2 + out * L2 * dB, B2])
+            Q = _bez_many(P2, 24)
+            if _inside_all(poly, Q[1:-1]) and                     not _cross_any(Q[1:-2], Q[2:-1], poly, np.roll(poly, -1, axis=0)):
+                # kenar ortasından uzaklaşan bölme hafifçe cezalı
+                rank = qual - (0.0 if frac is None else CUT_OFFMID * abs(frac - 0.5))
+                cands.append((rank, qual, i, j, dA, dB, half, A3, B3, out))
+                break
+    if not cands:
+        raise ValueError("döngüyü ikiye bölen bir kesit bulunamadı")
+    cands.sort(key=lambda c: -c[0])
+    out_list = []
+    for _rank, qual, i, j, dA, dB, half, A3, B3, out in cands:
+        try:
+            out_list.append(_cut_dec(sd, normal, mid_normal, z, e1, e2, B, NB, qual, i, j,
+                                     dA, dB, half, A3, B3, out))
+        except ValueError:
+            continue
+    if not out_list:
+        raise ValueError("kesit uçlarında normal / yön tanımsız")
+    return out_list
+
+
+def _cut_dec(sd, normal, mid_normal, z, e1, e2, B, NB, qual, i, j, dA, dB, half, A3, B3,
+             out):
+    """Seçilen 2B kesitten 3B kesit eğrisi ve iki alt yama (decompose sözlüğü)."""
+    n = len(sd)
+    # uçlarda sınırın teğet düzleminde, daire yayı benzeri tutamaçlar
+    nA = _unit(np.asarray(normal(i, 0.0), dtype=np.float64))
+    if n == 6:
+        nB = _unit(np.asarray(normal(j, 0.0), dtype=np.float64))
+    else:
+        nB = mid_normal(j, B3) if mid_normal is not None else None
+        if nB is None:
+            nB = normal(j, _arc_frac(sd[j], B3))
+        nB = _unit(np.asarray(nB, dtype=np.float64))
+    if nA is None or nB is None:
+        raise ValueError("kesit ucunda normal tanımsız")
+    nA = nA if float(np.dot(nA, z)) > 0 else -nA
+    nB = nB if float(np.dot(nB, z)) > 0 else -nB
+    a0 = _unit(_lift(dA, nA, z, e1, e2))
+    a1 = _unit(_lift(-dB, nB, z, e1, e2))
+    if a0 is None or a1 is None:
+        raise ValueError("kesit yönü tanımsız")
+    base = _arc_handle(float(np.linalg.norm(B3 - A3)), a0, a1)
+    r = min(max(3.0 * out, 0.4), 1.5)
+    P = np.array([A3, A3 + r * base * a0, B3 - r * base * a1, B3])
+    spoke = Spoke(P, nA, nB)
+    _shepard(spoke, B, NB, nA, nB, z)
+    seg = _seg_dict(P, False)
+    rev = {"p": list(reversed(seg["p"]))}
+    halves = [(list(side), []) for side in sd]
+    if n == 6:
+        qa = [sd[i], sd[(i + 1) % n], sd[(i + 2) % n], [rev]]
+        qb = [sd[j], sd[(j + 1) % n], sd[(j + 2) % n], [seg]]
+    else:
+        h1, h2 = half[0], half[1]
+        halves[j] = (h1, h2)
+        qa = [sd[i], sd[(i + 1) % n], h1, [rev]]
+        qb = [h2, sd[(i + 3) % n], sd[(i + 4) % n], [seg]]
+    return {"center": None, "cnormal": None, "mids": [], "halves": halves, "spokes": [spoke],
+            "spoke_segs": [seg], "quads": [qa, qb], "inward": [], "mnormals": [],
+            "quality": qual, "cut": (i, j)}
+
+
+def _shepard(spoke, B, NB, nA, nB, z):
+    """Kesit boyunca normal: uçlarda köşe normali, arada sınır normallerinin uzaklıkla
+    ağırlıklı ortalaması (Shepard). Yalnız uçlardan taşınan normal, kesite yakın uzun bir
+    kenarın normalinden 20°'ye kadar ayrılıyor, aradaki dar alt yama keskin bükülüyordu."""
+    X = spoke.X
+    ts = np.linspace(0.0, 1.0, len(X))
+    rows = []
+    for k, x in enumerate(X):
+        T = _unit(_bez_d(spoke.P, float(ts[k])))
+        d = np.linalg.norm(B - x, axis=1)
+        w = 1.0 / np.maximum(d, 1e-9 * (1.0 + float(np.max(d)))) ** CUT_SHEPARD
+        v = (w[:, None] * NB).sum(axis=0)
+        # uçlara yakın köşe normaline yumuşakça geçilir (iki alt yama ve sınır köşede uyuşsun)
+        h = ts[k]
+        ea = (1.0 - h) ** 4
+        eb = h ** 4
+        v = _unit(v)
+        if v is None or T is None:
+            return
+        v = (1.0 - ea - eb) * v + ea * nA + eb * nB
+        v = v - float(np.dot(v, T)) * T
+        v = _unit(v)
+        if v is None:
+            return
+        rows.append(v if float(np.dot(v, z)) > 0 else -v)
+    spoke.N = np.array(rows)

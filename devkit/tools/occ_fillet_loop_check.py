@@ -12,7 +12,7 @@ import json, os, sys, tempfile
 import numpy as np
 SRC = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "/home/claude/blendcad")
 pkg = tempfile.mkdtemp(); os.makedirs(os.path.join(pkg, "mc")); open(os.path.join(pkg, "mc", "__init__.py"), "w").close()
-for f in ("geometry.py", "errors.py", "quadpatch.py"):
+for f in ("geometry.py", "errors.py", "quadpatch.py", "netmath.py"):
     os.symlink(os.path.join(SRC, f), os.path.join(pkg, "mc", f))
 sys.path.insert(0, pkg)
 from mc import geometry as g

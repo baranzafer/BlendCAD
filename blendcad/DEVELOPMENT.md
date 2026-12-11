@@ -1,4 +1,4 @@
-# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.54.0)
+# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.55.0)
 
 > **Ad değişikliği (v0.27.0):** eklentinin görünen adı **BlendCAD** oldu. Paket kimliği
 > (`id = "blendcad"`), klasör adı, `blendcad.*` operatörleri ve `BLENDCAD_*` sınıfları
@@ -12,7 +12,7 @@ hangi dosyaya bakılacağını söyler.
 
 ## 0. Yeni sohbette nasıl başlanır
 
-Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/modest-noether-u7izb3`** dalı (v0.54.0; v0.43.1 `claude/focused-fermi-mcfxgu`, v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
+Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/modest-noether-u7izb3`** dalı (v0.55.0; v0.43.1 `claude/focused-fermi-mcfxgu`, v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
 - Eklenti `blendcad/` klasöründe, testler ve araçlar `devkit/` klasöründe.
 - **Ad (v0.40.0):** proje BlendCAD. Depo `baranzafer/mini-cad` → `baranzafer/blendcad`, paket /
   eklenti kimliği `mini_cad` → `blendcad`, operatörler `minicad.*` → `blendcad.*`, sınıflar
@@ -846,10 +846,10 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `sweep.py` | 651 | **Profil Süpürme** (v0.26, bpy'siz, OCC): yol zinciri, profil yerleşimi, kenarı izleyen örgü (ThruSections), boru süpürme, açık profili dışarıdan kapatma |
 | `ui.py` | 841 | Operatörler, tercihler (`background`), `add_feature` (BODY ref) |
 | `curvemath.py` | 152 | bpy'siz eğri düzgünleştirme (kenetli / periyodik kübik spline) ve eğrilik |
-| `session_rec.py` | 455 | v0.54.0: Oturum kaydı — denemeler boyunca günlük / konsol / hatalar / tuşlar / operatörler / durum değişimleri satır satır diske (çökmede de kalır), başarısız yüzey ve işlemlerin girdi geometrisi JSON, hata anlarında ekran görüntüsü; bitince son durum, Blender raporları, sahne kopyası → tek zip (yol panoya, klasör açılır) |
-| `netmath.py` | 624 | v0.53.0, bpy / OCC'siz: Ana yüzey matematiği — segmentleri teğet sürekliliğe göre eğrilere zincirleme (`build_curves`), ağa dokunmayan kapalı döngüleri oyuk ağzı ayırma (`split_holes`), kesişimle iki yöne ayırma / sıralama (`families`), C2 yeniden parametreleme, Gordon ızgarası (`gordon_grid`), oyuk tabanı (eğim açılı içe kaydırma, `pocket_bottom`) |
+| `session_rec.py` | 489 | v0.54.0: Oturum kaydı — denemeler boyunca günlük / konsol / hatalar / tuşlar / operatörler / durum değişimleri satır satır diske (çökmede de kalır), başarısız yüzey ve işlemlerin girdi geometrisi JSON, hata anlarında ekran görüntüsü; bitince son durum, Blender raporları (v0.55.0: Blender 5'te Bilgi alanından `info.report_copy`), sahne kopyası → tek zip (yol panoya, klasör açılır) |
+| `netmath.py` | 684 | v0.53.0, bpy / OCC'siz: Ana yüzey matematiği — segmentleri teğet sürekliliğe göre eğrilere zincirleme (`build_curves`), ağa dokunmayan kapalı döngüleri oyuk ağzı ayırma (`split_holes`), kesişimle iki yöne ayırma / sıralama (`families`), C2 yeniden parametreleme, Gordon ızgarası (`gordon_grid`), oyuk tabanı (eğim açılı içe kaydırma, `pocket_bottom`); v0.55.0: iç eğrisiz tek döngü (`loop_four`: 4 kenara bölme ya da açıklayıcı ret) |
 | `netsurf.py` | 329 | v0.53.0, OCC: ızgaradan tek B-spline yüzey (izoparametrik uydurma), oyuk ağzını izdüşürüp UV'de kırpma, regle duvarlar + taban, dudak yuvarlatma (`apply_lips`, aynalı kopyalar dahil), önbellek |
-| `quadpatch.py` | 560 | v0.48.0: dörtgen yamalara bölme (Alias gibi), bpy / OCC'siz: kenar ortaları, merkez araması (2B izdüşüm, eğri kollar), merkez yüksekliği / normali (çapraz Hermite eğrileri), kol normalleri (dönme-minimum çerçeve) |
+| `quadpatch.py` | 782 | v0.48.0: dörtgen yamalara bölme (Alias gibi), bpy / OCC'siz: kenar ortaları, merkez araması (2B izdüşüm, eğri kollar), merkez yüksekliği / normali (çapraz Hermite eğrileri), kol normalleri (dönme-minimum çerçeve); v0.55.0: `decompose_cut` — merkez yoksa 5 / 6 kenarlı döngüyü tek kesitle iki dörtgene bölme adayları (köşe → karşı köşe / karşı kenar), kesit normali sınır normallerinden (Shepard) |
 | `fair.py` | 224 | Telleri Düzgünleştir operatörü (G2, düğümler yerinde) |
 | `analysis.py` | 267 | Yüzey analizi (v0.47.0): zebra ve eğrilik haritası GPU kaplaması |
 | `overlay.py` | 87 | Görünüm anahtarları: BlendCAD işaretçileri ve tel kafes (Overlays menüsü) |
@@ -1861,7 +1861,11 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   bulunamadığından) keskin kalabilir. Üç yüzeyin buluştuğu köşede G1 geometrik olarak
   mümkün değil (kubbe köşesinde ~12°, eski Dolgu'da 8,6° ama kubbe %130 şişkindi).
   Döngü ortalama düzlemine katlanmadan izdüşmeli ve sınır normalleri o düzleme 81°'den dik
-  olmamalı (silindir benzeri sargı döngüler bölünmez).
+  olmamalı (silindir benzeri sargı döngüler bölünmez). v0.55.0: merkez bulunamayan 5 / 6
+  kenarlı döngü tek kesitle iki dörtgene bölünür; 7+ kenarda kesit yok. Kesit eğrisi
+  uçlardaki teğet düzlemlerinden kurulur, yüzeyin "gerçek" kesiti değildir: küre yamasında
+  kesit boyunca normal küreden ~5,5° ayrılır (merkezli bölmede 0,75°); iki alt yama arası
+  yine G1 (0,01°).
 
 - Yüzeyi Böl sınırları (v0.25): döngü kesimi yalnızca 4 kenarlı yüzeylerde ilerler (3 kenarlı
   ya da çok kenarlıda halka durur; bıçak her yüzeyde çalışır). Delikli yüzey bölünmez. Kesim
@@ -2112,6 +2116,40 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   Çizim düzlemi (virgül, pivot yazısı, menü; X X ile yönelimde eksen). Kes (Shift+K):
   görünümde çekilen çizgi ekranda kestiği taslak eğrilerini o noktada böler, kaydedilmiş
   eğrilere düğüm ekler. Yeni modüller `handles.py`, `draw_orient.py`, `draw_knife.py`; test t84.
+
+- **0.55.0:** **Oturum kaydından gelen yüzey hataları** (oturum_20261211_103539: Civic tampon
+  köşesinde aynı 6 / 5 kenarlı döngü bütün yöntemlerle denendi; 10 başarısız girdi
+  `devkit/ornekler/oturum_20261211/` içinde). Yeni araç `occ_replay.py` (zip / klasör / JSON'u
+  motorun kurduğu gibi yeniden oynatır, yöntem zorlanabilir), denetim `occ_session_check.py`,
+  test t96.
+  * **Dörtgen yamalar** "kolların hepsini içeride tutan bir merkez bulunamadı": döngünün gövdeye
+    bağlı ince bir kuyruğu var, kuyruğun ucundaki kenarın kolu merkeze kıvrılamıyor. Merkez
+    yoksa (ya da merkez açısı < 25°) 5 / 6 kenarlı döngü **tek kesitle** iki dörtgene bölünür
+    (`quadpatch.decompose_cut`): 6 kenarda köşe → karşı köşe, 5 kenarda köşe → karşı kenar
+    (yay oranı 0,3–0,7). Adaylar kesitin sınırla yaptığı en küçük açıya göre sıralı;
+    kurulunca katlanan aday atlanır (`Builder._quads`). Kesit normali uçlarda köşe normali,
+    arada sınır normallerinin 1/d³ ağırlıklı ortalaması (yalnız uçlardan taşınan normal yakın
+    uzun kenarınkinden 20° ayrılıyordu). Etiket "Dörtgen yamalar (2×4) · tek kesitle bölündü".
+    Otomatik de bunu kullanır (önce Dolgu'ya düşüyordu).
+  * **Dörtgen alt yamada kesin kenar türevi** (`_hermite_bspline`, yalnız `grid` verilince):
+    Hermite ızgarasından B-spline OCC'nin `Interpolate`'i yerine uç türevleri verilmiş tam kübik
+    ara değerlemeyle (düğümler ızgara parametrelerinde, kenarlarda çapraz türevler ve köşe
+    twist'leri tam). OCC kenar türevini kendisi kestiriyordu: enine 6 cm'lik alt yamada 3e-5'lik
+    kanca kenarda 20–28° kırılma yapıyordu. Kesitte kırılma 28° → 0,01°; occ_quad_check'te kubbe
+    –duvar teğeti 0,64° → 0,43°, küre hataları aynı. Hücre ortası denetimi 5e-3 × boy (köşe
+    ortalaması sıkı bükülen hücrede gerçek yüzeyden L²κ/8 sapar); geçmezse eski uydurma.
+  * **Coons + 3 kenar** artık kurulur (Otomatik'in "Coons (3 kenar)" yolu; önce "tam 4 kenar
+    gerekli" diyordu). **Coons + 5+ kenar**: en keskin 4 köşe kalır, birleşen köşe ≤ 20°
+    ise aradaki kenarlar birleşir; değilse ne yapılacağını söyleyen hata.
+  * **Ana yüzey'e yalnız dış döngü** (iç eğri yok): 4'ten az keskin köşeli döngü (yuvarlak,
+    damla) yay boyunca eşit aralıklı 4 kenara bölünür (Gordon 2 × 2 = Coons); fazla keskin
+    köşeliyse "yalnız dış sınır var … kesit çiz ya da Dörtgen yamalar / Otomatik kullan".
+  * **Düzlem** hatası en uygun düzlemden sapmayı (mm) ve önerilen yöntemleri söyler.
+  * **Oturum kaydı:** Blender 5.3'te `ui.reports_to_textblock` yok ("could not be found");
+    raporlar Bilgi alanından `info.report_copy` ile alınır (pano geri yüklenir, Bilgi alanı
+    yoksa bir alan geçici çevrilir). Blender 4'te eski yol.
+  * devkit OCC araçları `netmath.py`'yi de bağlar. Windows'ta (WSL yok) testler: `subst` ile bir
+    sürücüye `/home/claude` ve `/tmp/fk` kurulup Blender'ın Python'uyla, `PYTHONUTF8=1`.
 
 - **0.54.0:** **Oturum kaydı** (kullanıcı: "hataları sana tek tek izah etmem zahmetli; ben
   Blender'da denerken her şeyi kayıt altına alabilir misin?"). Yeni `session_rec.py`:

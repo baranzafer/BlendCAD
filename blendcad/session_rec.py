@@ -168,6 +168,43 @@ def on_result(obj, job, res, cmd):
 
 # ---------------------------------------------------------------- başlat / bitir
 
+def _reports_text(context):
+    """Bilgi editöründeki raporlar (metin). Blender 5'te ui.reports_to_textblock kalktı
+    (v0.55.0, oturum kaydı: "could not be found"); yerine Bilgi alanında hepsini seçip
+    info.report_copy ile panoya alınır, pano eski hâline döner. Ekranda Bilgi alanı yoksa
+    bir alan geçici olarak Bilgi'ye çevrilir."""
+    wm = context.window_manager
+    win = wm.windows[0]
+    if "reports_to_textblock" in dir(bpy.ops.ui):          # Blender 4.x
+        with context.temp_override(window=win):
+            bpy.ops.ui.reports_to_textblock()
+        txt = next((t for t in bpy.data.texts if t.name.startswith("Recent Reports")), None)
+        if txt is None:
+            return ""
+        text = txt.as_string()
+        bpy.data.texts.remove(txt)
+        return text
+    areas = list(win.screen.areas)
+    area = next((a for a in areas if a.type == "INFO"), None)
+    old = None
+    if area is None:
+        area = next((a for a in areas if a.type != "VIEW_3D"), None) or areas[0]
+        old = area.ui_type
+        area.ui_type = "INFO"
+    clip = wm.clipboard
+    try:
+        region = next(r for r in area.regions if r.type == "WINDOW")
+        with context.temp_override(window=win, area=area, region=region):
+            bpy.ops.info.select_all(action="SELECT")
+            bpy.ops.info.report_copy()
+            bpy.ops.info.select_all(action="DESELECT")
+        return wm.clipboard
+    finally:
+        wm.clipboard = clip
+        if old is not None:
+            area.ui_type = old
+
+
 def start(context):
     if _S["on"]:
         return _S["dir"]
@@ -205,14 +242,11 @@ def stop(context):
     except Exception:
         pass
     try:                                         # Blender'ın Bilgi raporları
-        with context.temp_override(window=context.window_manager.windows[0]):
-            bpy.ops.ui.reports_to_textblock()
-        txt = next((t for t in bpy.data.texts if t.name.startswith("Recent Reports")), None)
-        if txt is not None:
+        text = _reports_text(context)
+        if text:
             with open(os.path.join(_S["dir"], "blender_raporlari.txt"), "w",
                       encoding="utf-8") as f:
-                f.write(txt.as_string())
-            bpy.data.texts.remove(txt)
+                f.write(text)
     except Exception as e:
         write("oturum", f"Blender raporları alınamadı: {e}")
     try:                                         # sahnenin kopyası (açık dosya değişmez)

@@ -265,7 +265,8 @@ def network_faces(segs, opts, preview, tol):
              + (f" · {len(holes)} oyuk" if holes else "")
              + (f" · ağ açıklığı {info['mismatch'] * 1000:.2g} mm"
                 if info["mismatch"] > 5e-5 else "")
-             + (f" · uydurma sapması {ferr * 1000:.2g} mm" if ferr > tol3d else ""))
+             + (f" · uydurma sapması {ferr * 1000:.2g} mm" if ferr > tol3d else "")
+             + (f" · {info['note']}" if info.get("note") else ""))
     res = ([face] + faces_extra, label, lips)
     if len(_cache) > 32:
         _cache.clear()

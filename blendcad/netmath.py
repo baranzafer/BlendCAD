@@ -503,15 +503,75 @@ def gordon_grid(U, V, T, per=8, nmin=25):
     return S, u, v, float(mis)
 
 
+LOOP_KINK = 20.0           # tek döngü 4 kenara indirilirken birleşen köşede en çok kırılma (°)
+
+
+def loop_four(segs, tol):
+    """v0.55.0: seçim iç eğrisi olmayan TEK kapalı döngüyse (oturum kaydı: kullanıcı yamanın
+    sınırını Ana yüzey'e verdi): (4 eğri | None, köşe sayısı). Döngü en keskin 4 köşesinden
+    4 eğriye bölünür (Gordon 2 × 2'de Coons olur); kalan köşelerden biri LOOP_KINK'ten keskinse
+    eğriler None (kırık tek B-spline kenarında izlenemez, sınırdan mm'lerce sapıyordu).
+    Döngü değilse None."""
+    P = [cubic(s) for s in segs]
+    if len(P) < 4:
+        return None
+    try:
+        P = order_loop(P, tol)
+    except NetError:
+        return None
+    if np.linalg.norm(P[-1][3] - P[0][0]) > 4 * tol:
+        return None
+    n = len(P)
+    # düğüm k: segment k-1 sonu / segment k başı; düz geçişte -cos = 1
+    turn = np.array([-float(np.dot(end_dir(P[k - 1], 1), end_dir(P[k], 0))) for k in range(n)])
+    lim = math.cos(math.radians(LOOP_KINK))
+    corners = int(np.sum(turn < math.cos(math.radians(SMOOTH_DEG))))
+    order = np.argsort(turn)
+    if n > 4 and float(turn[order[4]]) < lim:
+        return None, corners
+    # keskin köşeler (en çok 4) önce; eksik kalanlar yay boyunca seçilenlerden en uzak
+    # kavşaklar (yuvarlak / damla döngüde köşeler yan yana düşmesin)
+    L = np.r_[0.0, np.cumsum([Curve([q]).length for q in P])]
+    tot = float(L[-1])
+    cs = [int(k) for k in order[:min(corners, 4)]]
+    while len(cs) < 4:
+        def gap(k):
+            if not cs:
+                return -float(k)
+            return min(min(abs(L[k] - L[c]), tot - abs(L[k] - L[c])) for c in cs)
+        cs.append(max((k for k in range(n) if k not in cs), key=gap))
+    cs = sorted(cs)
+    out = []
+    for m in range(4):
+        a, b = cs[m], cs[(m + 1) % 4]
+        idx = list(range(a, b)) if b > a else list(range(a, n)) + list(range(0, b))
+        out.append(Curve([P[k] for k in idx], False, idx))
+    return out, corners
+
+
 def network_grid(segs, tol, per=8):
     """Segmentlerden (ızgara, u, v, delikler, bilgi). Hata: NetError."""
     net, holes = split_holes(segs, tol)
     if not net:
         raise NetError("Ağ eğrisi yok")
     curves, _info = build_curves(net, tol)
-    U, V, T = families(curves, tol)
+    note = ""
+    try:
+        U, V, T = families(curves, tol)
+    except NetError:
+        got = loop_four(net, tol) if len(curves) != 4 else None
+        if got is None:
+            raise
+        four, corners = got
+        if four is None:
+            raise NetError(f"Seçimde yalnız dış sınır var ({corners} köşeli döngü, iç eğri yok). "
+                           "Ana yüzey 4 köşeli sınır ya da iki yönlü kesit eğrileri ister: "
+                           "karşılıklı kenarları bağlayan kesitler çiz, ya da bu yama için "
+                           "Dörtgen yamalar / Otomatik kullan")
+        U, V, T = families(four, tol)
+        note = f"yalnız dış sınır: {corners} köşeli döngü 4 kenara bölündü"
     S, u, v, mis = gordon_grid(U, V, T, per=per)
-    info = {"nu": len(V), "nv": len(U), "mismatch": mis}
+    info = {"nu": len(V), "nv": len(U), "mismatch": mis, "note": note}
     return S, u, v, holes, info
 
 
