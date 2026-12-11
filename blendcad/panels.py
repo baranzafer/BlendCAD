@@ -421,8 +421,23 @@ class BLENDCAD_PT_surfaces(_Sub, bpy.types.Panel):
             op.index = i
             op = row.operator("blendcad.remove_patch", text="Sil", icon="TRASH")
             op.index = i
-            box.prop(patch, "blend")
+            if patch.method == "NETWORK":     # v0.53.0: ana yüzeyin oyukları
+                col = box.column(align=True)
+                col.label(text="Oyuk (ağa dokunmayan kapalı eğriler)")
+                col.prop(patch, "pocket_dir")
+                row = col.row(align=True)
+                row.prop(patch, "pocket_depth")
+                row.prop(patch, "pocket_flip", toggle=True)
+                sub = col.column(align=True)
+                sub.active = patch.pocket_depth > 0
+                sub.prop(patch, "pocket_draft")
+                sub.prop(patch, "pocket_lip")
+                sub.prop(patch, "pocket_floor")
+            else:
+                box.prop(patch, "blend")
             eff = p.surface_blend if patch.blend == "BODY" else patch.blend
+            if patch.method == "NETWORK":
+                eff = "SHARP"
             if eff == "TANGENT":
                 row = box.row(align=True)
                 row.prop(patch, "own_weight", text="", icon="DECORATE_OVERRIDE")

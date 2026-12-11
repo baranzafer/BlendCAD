@@ -64,6 +64,19 @@ METHOD_ITEMS = [
      "teğet bağlanır (köşede iki eğrinin düzlemi, kenar boyunca yumuşak geçiş). Kenarlardan "
      "eğimle ayrılır, kubbe / çanak biçimleri sarkmadan dolar. Tellerin eğriliği düzgün "
      "olmalı: düzensiz tellerde yüzey de kıvrımlanır"),
+    ("NETWORK", "Ana yüzey (ağ)", "v0.53.0: iki yönlü eğri ağından (ör. 3 yatay × 3 dikey "
+     "kesit; sınır da ağın parçası) TEK yüzey kurar (Gordon). Hücre başına yama yok: içinde "
+     "dikiş olmadığından yüzey kendiliğinden eğrilikte sürekli (G2). Her eğri karşı yöndeki "
+     "her eğriyi kesmeli. Seçimdeki ve ağa dokunmayan kapalı eğriler oyuk ağzıdır: yüzeye "
+     "izdüşürülüp kesilir, Oyuk ayarlarıyla içeri duvar / taban / dudak yuvarlatması"),
+]
+
+POCKET_DIRS = [
+    ("NORMAL", "Yüzeye dik", "Ağız yüzeyin en yakın noktasına izdüşürülür; oyuk yüzey "
+     "normali doğrultusunda içeri"),
+    ("X", "X ekseni", "Ağız X doğrultusunda izdüşürülür (önden çizilen ağız); oyuk X boyunca"),
+    ("Y", "Y ekseni", "Ağız Y doğrultusunda izdüşürülür; oyuk Y boyunca"),
+    ("Z", "Z ekseni", "Ağız Z doğrultusunda izdüşürülür; oyuk Z boyunca"),
 ]
 
 
@@ -102,8 +115,35 @@ class BLENDCAD_Patch(bpy.types.PropertyGroup):
     tangent_weight: bpy.props.FloatProperty(
         name="Teğet Ağırlığı", description=TANGENT_WEIGHT_DESC, default=1.0, min=0.2, max=2.0,
         step=5, precision=2, update=_on_setting_change)
+    # v0.53.0: Ana yüzeyin oyukları (ağa dokunmayan kapalı eğriler)
+    pocket_dir: bpy.props.EnumProperty(name="Doğrultu", items=POCKET_DIRS, default="NORMAL",
+                                       update=_on_setting_change)
+    pocket_flip: bpy.props.BoolProperty(
+        name="Ters", description="Oyuğu yüzeyin öbür tarafına çevir", default=False,
+        update=_on_setting_change)
+    pocket_depth: bpy.props.FloatProperty(
+        name="Derinlik", description="Ağızdan içeri duvar derinliği (en derin ağız noktasından "
+        "tabana). 0: yalnız delik", default=0.0, min=0.0, soft_max=0.5, unit="LENGTH",
+        precision=4, update=_on_setting_change)
+    pocket_draft: bpy.props.FloatProperty(
+        name="Eğim açısı", description="Duvarın içe doğru eğimi (kalıp açısı)", default=3.0,
+        min=0.0, max=30.0, precision=1, update=_on_setting_change)
+    pocket_floor: bpy.props.BoolProperty(
+        name="Taban", description="Açık: oyuğun dibi düz tabanla kapanır. Kapalı: dip açık "
+        "(arkasına petek / ızgara)", default=False, update=_on_setting_change)
+    pocket_lip: bpy.props.FloatProperty(
+        name="Dudak yarıçapı", description="Ana yüzey ile duvar arasındaki kenarın "
+        "yuvarlatması. 0: keskin", default=0.0, min=0.0, soft_max=0.02, unit="LENGTH",
+        precision=4, update=_on_setting_change)
     info: bpy.props.StringProperty(default="")
     ok: bpy.props.BoolProperty(default=True)
+
+
+def pocket_opts(patch):
+    """v0.53.0: oyuk ayarları (motorun beklediği düz sözlük)."""
+    return {"dir": patch.pocket_dir, "flip": bool(patch.pocket_flip),
+            "depth": float(patch.pocket_depth), "draft": float(patch.pocket_draft),
+            "floor": bool(patch.pocket_floor), "lip": float(patch.pocket_lip)}
 
 
 FEATURE_KINDS = [
@@ -1531,6 +1571,13 @@ def gather(obj, preview, allow_ghost=True):
     weld_all(all_segs, props.join_tol)
     patches = []
     for idx, patch, segs in items:
+        if patch.method == "NETWORK":         # v0.53.0: ağ olduğu gibi gider (döngü aranmaz)
+            opts = pocket_opts(patch)
+            patches.append({"idx": idx, "name": patch.name, "method": "NETWORK",
+                            "segs": [_plain_seg(s) for s in segs], "chain": [], "sides": [],
+                            "blend": "SHARP", "net": opts,
+                            "key": tuple(sorted(opts.items()))})
+            continue
         try:
             groups = nest_loops(chain_loops(segs, props.join_tol))   # delikli yüzey (v0.22)
             groups = [(chain, holes, split_sides(chain)) for chain, holes in groups]
@@ -2455,7 +2502,8 @@ def _signature_parts(props):
     for p in props.patches:
         struct.append(("P", p.enabled, p.method, len(p.segs), len(p.curves),
                        getattr(p, "blend", "BODY"), getattr(p, "own_weight", False),
-                       round(float(getattr(p, "tangent_weight", 1.0)), 4)))
+                       round(float(getattr(p, "tangent_weight", 1.0)), 4),
+                       tuple(sorted(pocket_opts(p).items())) if p.method == "NETWORK" else ()))
     for f in props.features:
         if f.op == "BOOLEAN":
             struct.append(("B", f.uid, f.enabled, f.bool_type,

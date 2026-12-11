@@ -275,7 +275,22 @@ def _build(job, res, geometry):
         if hasattr(geometry, "blend_prepare"):
             geometry.blend_prepare(builder, patches)   # kaynaşan komşular: ortak teğet şeridi
     built = {}
+    lips = []                                  # v0.53.0: oyuk dudakları (birleştirmeden sonra)
     for p in patches:
+        if p.get("method") == "NETWORK":       # v0.53.0: Ana Yüzey (eğri ağı) + oyuklar
+            try:
+                if not hasattr(geometry, "network_faces"):
+                    raise CadError("Ana yüzey bu çekirdekte yok")
+                nfaces, label, nlips = geometry.network_faces(p["segs"], p.get("net") or {},
+                                                              preview, tol)
+                builder.face_keys.append(("NET", p["idx"], p.get("key")))
+                res["patches"][p["idx"]] = (True, label)
+                built[(p["idx"], 0)] = nfaces
+                lips += nlips
+            except CadError as e:
+                res["patches"][p["idx"]] = (False, str(e))
+                errors.append(p["name"])
+            continue
         try:
             kw = {"blend": p["blend"]} if p.get("blend", "SHARP") != "SHARP" else {}
             if p.get("holes"):
@@ -295,9 +310,14 @@ def _build(job, res, geometry):
         except CadError as e:
             res["patches"][p["idx"]] = (False, str(e))
             errors.append(p["name"])
-    faces = [built[(p["idx"], p.get("sub", 0))] for p in job["patches"]
-             if (p["idx"], p.get("sub", 0)) in built]
-    face_src = [p["idx"] for p in job["patches"] if (p["idx"], p.get("sub", 0)) in built]
+    faces, face_src = [], []
+    for p in job["patches"]:
+        f = built.get((p["idx"], p.get("sub", 0)))
+        if f is None:
+            continue
+        for ff in (f if isinstance(f, list) else [f]):   # Ana yüzey: ana yüz + oyuk duvarları
+            faces.append(ff)
+            face_src.append(p["idx"])
     _builders[name] = builder
     if not faces:
         if errors:
@@ -306,6 +326,11 @@ def _build(job, res, geometry):
 
     # 2) Birleştir, aynala, katı yap
     shape, shape_info = geometry.assemble(faces, mirrors, job["sew_tol"], job["make_solid"])
+    if lips and job["run_bevels"] and hasattr(geometry, "apply_lips"):
+        _progress("oyuk dudakları")
+        shape, ok = geometry.apply_lips(shape, lips, mirrors, tol)
+        if not ok:
+            shape_info += " · oyuk dudağı yuvarlatılamadı (yarıçapı küçült)"
     res["shape_info"] = shape_info
     _after_faces(job, res, geometry, name, preview, errors, tol, mirrors, builder, shape,
                  shape_info, faces, face_src)

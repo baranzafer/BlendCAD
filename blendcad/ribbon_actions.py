@@ -330,7 +330,8 @@ def state(btn):
         if f is None:
             return False
         return (bid == "TAPPED") == (f.hole_kind == "TAPPED")
-    if bid in ("PATCH", "FILLET", "BOOL", "SWEEP", "BODY", "ORDER", "SETTINGS", "CONS_LIST",
+    if bid in ("PATCH", "NET_SURF", "FILLET", "BOOL", "SWEEP", "BODY", "ORDER", "SETTINGS",
+               "CONS_LIST",
                "OPT_VIS",
                "SURF_LIST", "BLEND", "KERNEL", "WIRE_MESH", "BOLT"):
         return _form_open(bid)
@@ -380,13 +381,13 @@ def _dispatch(context, kind, ident):
     if eop is not None and ident not in EXT_KINDS and ident != "EXT_LIST" and (
             ident in DRAW_TOOLS or ident in CONS_TOOLS or ident in PLANES or ident in DRAW_KEYS
             or ident in HOLE_KINDS
-            or ident in ("SK_START", "EDGE_PICK", "PATCH", "PATCH_HOLE", "SPLIT_FACE",
+            or ident in ("SK_START", "EDGE_PICK", "PATCH", "NET_SURF", "PATCH_HOLE", "SPLIT_FACE",
                          "FILLET_R", "CHAMFER", "EDIT_ALL")):
         eop.finish(context)                # ekstrüzyon açıkken başka araç: yapılan kalır
     op = hole_op()
     if op is not None and ident not in HOLE_KINDS and ident != "HOLE_LIST" and (
             ident in DRAW_TOOLS or ident in CONS_TOOLS or ident in PLANES or ident in DRAW_KEYS
-            or ident in ("SK_START", "EDGE_PICK", "PATCH", "PATCH_HOLE", "SPLIT_FACE",
+            or ident in ("SK_START", "EDGE_PICK", "PATCH", "NET_SURF", "PATCH_HOLE", "SPLIT_FACE",
                          "FILLET_R", "CHAMFER", "EDIT_ALL")):
         op.finish(context)                 # delik aracı açıkken başka araç: delikler kalır
 
@@ -474,7 +475,7 @@ def _dispatch(context, kind, ident):
         return None if op is not None else None
 
     # ---- tel kafes · yüzey
-    if ident in ("EDGE_PICK", "PATCH"):
+    if ident in ("EDGE_PICK", "PATCH", "NET_SURF"):
         if not _pick_running():
             err = _call(context, lambda: bpy.ops.blendcad.pick_edges("INVOKE_DEFAULT"))
             if err:

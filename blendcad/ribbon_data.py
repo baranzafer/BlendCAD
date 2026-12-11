@@ -379,6 +379,12 @@ _SURFACE = [
           "açar.",
           ["Döngünün kenarlarına tıkla (Alt+tık: tek parça)", "Enter: yüzey",
            "Ctrl+Enter: yeni gövde"], key="Enter"),
+        B("NET_SURF", "NET_SURF", "Ana yüzey",
+          "İki yönlü eğri ağından tek, dikişsiz yüzey (G2) kurar; ağa dokunmayan kapalı "
+          "eğriler oyuk ağzıdır: yüzeye izdüşürülüp kesilir, içeri duvar / taban / dudak.",
+          ["Kesitleri seç: iki yönde en az 2'şer eğri (sınır dahil)",
+           "İstersen ağzı (kapalı eğri) da seç", "Shift+Enter: ana yüzey",
+           "Oyuk: derinlik, eğim, dudak (pencerede)"], key="Shift+Enter"),
         B("PATCH_HOLE", "PATCH_HOLE", "Delikli yüzey",
           "İç içe kapalı döngülerden delikli düzlemsel yüz kurar (B harfi gibi). Çizimde F.",
           ["Dış döngü ve delikleri aynı düzlemde çiz", "Son kapalı çizgide F: yüzey",

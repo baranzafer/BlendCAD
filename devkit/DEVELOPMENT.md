@@ -1,4 +1,4 @@
-# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.52.0)
+# BlendCAD (eski adı Mini CAD) — Geliştirme Notları (v0.53.0)
 
 > **Ad değişikliği (v0.27.0):** eklentinin görünen adı **BlendCAD** oldu. Paket kimliği
 > (`id = "blendcad"`), klasör adı, `blendcad.*` operatörleri ve `BLENDCAD_*` sınıfları
@@ -12,7 +12,7 @@ hangi dosyaya bakılacağını söyler.
 
 ## 0. Yeni sohbette nasıl başlanır
 
-Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/modest-noether-u7izb3`** dalı (v0.52.0; v0.43.1 `claude/focused-fermi-mcfxgu`, v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
+Kod GitHub'da: `baranzafer/blendcad` deposu, **`claude/modest-noether-u7izb3`** dalı (v0.53.0; v0.43.1 `claude/focused-fermi-mcfxgu`, v0.36.0 `claude/awesome-hamilton-qmbaek`, v0.35.0 `claude/charming-mayer-zekilm`, v0.26.0 `claude/mini-cad-continue-4zvqyj` dalında).
 - Eklenti `blendcad/` klasöründe, testler ve araçlar `devkit/` klasöründe.
 - **Ad (v0.40.0):** proje BlendCAD. Depo `baranzafer/mini-cad` → `baranzafer/blendcad`, paket /
   eklenti kimliği `mini_cad` → `blendcad`, operatörler `minicad.*` → `blendcad.*`, sınıflar
@@ -846,6 +846,8 @@ core._apply()  sonuç → mesh, özellikler, core._display (kenarlar, bool_edges
 | `sweep.py` | 651 | **Profil Süpürme** (v0.26, bpy'siz, OCC): yol zinciri, profil yerleşimi, kenarı izleyen örgü (ThruSections), boru süpürme, açık profili dışarıdan kapatma |
 | `ui.py` | 841 | Operatörler, tercihler (`background`), `add_feature` (BODY ref) |
 | `curvemath.py` | 152 | bpy'siz eğri düzgünleştirme (kenetli / periyodik kübik spline) ve eğrilik |
+| `netmath.py` | 624 | v0.53.0, bpy / OCC'siz: Ana yüzey matematiği — segmentleri teğet sürekliliğe göre eğrilere zincirleme (`build_curves`), ağa dokunmayan kapalı döngüleri oyuk ağzı ayırma (`split_holes`), kesişimle iki yöne ayırma / sıralama (`families`), C2 yeniden parametreleme, Gordon ızgarası (`gordon_grid`), oyuk tabanı (eğim açılı içe kaydırma, `pocket_bottom`) |
+| `netsurf.py` | 329 | v0.53.0, OCC: ızgaradan tek B-spline yüzey (izoparametrik uydurma), oyuk ağzını izdüşürüp UV'de kırpma, regle duvarlar + taban, dudak yuvarlatma (`apply_lips`, aynalı kopyalar dahil), önbellek |
 | `quadpatch.py` | 560 | v0.48.0: dörtgen yamalara bölme (Alias gibi), bpy / OCC'siz: kenar ortaları, merkez araması (2B izdüşüm, eğri kollar), merkez yüksekliği / normali (çapraz Hermite eğrileri), kol normalleri (dönme-minimum çerçeve) |
 | `fair.py` | 224 | Telleri Düzgünleştir operatörü (G2, düğümler yerinde) |
 | `analysis.py` | 267 | Yüzey analizi (v0.47.0): zebra ve eğrilik haritası GPU kaplaması |
@@ -2109,6 +2111,32 @@ kaydedip çalıştır. Çapa bulunamazsa betik hata versin; sessizce geçmesin.
   Çizim düzlemi (virgül, pivot yazısı, menü; X X ile yönelimde eksen). Kes (Shift+K):
   görünümde çekilen çizgi ekranda kestiği taslak eğrilerini o noktada böler, kaydedilmiş
   eğrilere düğüm ekler. Yeni modüller `handles.py`, `draw_orient.py`, `draw_knife.py`; test t84.
+
+- **0.53.0:** **Ana yüzey (eğri ağından tek yüzey) ve Oyuk** (kullanıcı: "4 kenarlı yamalarla
+  tampon hava kanalı gibi ayrıntıları çizmek çok yorucu; diğer programlar nasıl yapıyor?";
+  plan `docs/yuzey_mimarisi_plani.md`). Yeni yüzey yöntemi **NETWORK — Ana yüzey (ağ)**:
+  seçilen iki yönlü eğri ağı (sınır dahil; her eğri karşı yöndeki her eğriyi kesmeli) hücre
+  başına yama yerine **tek bir B-spline yüzey** olur (Gordon: Σ f_i φ_i + Σ g_j ψ_j − Σ P_ij
+  φ_i ψ_j; doğal kübik spline kardinal fonksiyonlar, kesişimlerde C2 yeniden parametreleme,
+  kendi kübik B-spline uydurmamız: düzgün düğümler, en küçük kareler + ikinci fark
+  düzgünleştirmesi, sapma 5e-5 × boyut altına inene dek açıklık ikiye katlanır — OCC'nin
+  `GeomAPI_PointsToBSplineSurface`'ı noktalardan geçen 8. derece yüzey kurup kontrol
+  noktalarını yüzlerce metre savuruyordu; tampon ağı 7 × 7 kutupla 0,04 mm). İçinde dikiş
+  olmadığı için eğrilikte sürekli. Eğri noktası yay uzunluğundan Newton ile (vektörel;
+  segment sınırı hatası kırık yapıyordu); düz segmentler (sıfır tutamaç) doğru sayılır
+  (tekil uç teğeti dudak yuvarlatmasını bozuyordu). Ağa dokunmayan kapalı eğriler **oyuk ağzı**dır: yüzeye en yakın nokta ya
+  da X / Y / Z doğrultusunda izdüşürülür, yüzey UV uzayında kırpılır (iç tel; yüzey yapısı
+  değişmez). Yama başına **Oyuk** ayarları: doğrultu, ters, derinlik (0: yalnız delik), eğim
+  açısı (duvar her noktada yüksekliği × tan(açı) içe), taban (açık / kapalı), dudak yarıçapı
+  (gövde birleştirildikten sonra ağız kenarı OCC fillet; aynalı kopyalarda da). Kullanım:
+  Kenar seçimi'nde **Shift+Enter** (Ctrl+Shift+Enter: yeni gövde), şerit › Yüzey › **Ana yüzey**
+  penceresi (seçimi etkin ana yüzeye ekle: yeni oyuk ağzı / kesit — `blendcad.network_add`),
+  Yüzeyler penceresinde ve N paneli › Yüzeyler'de ana yüzeyin oyuk ayarları. Motor: `engine._build` NETWORK yamalarını
+  `geometry.network_faces` ile kurar (bir yama birden çok yüz verebilir), dudaklar
+  `geometry.apply_lips`. Eksik / iki yönlü olmayan / katlanan ağ açıklayıcı hata verir; Gordon
+  bilinen paraboloiti 1e-11 ile yeniden üretir. Araçlar `occ_network_check.py` (OCC: sapma,
+  eğrilik sürekliliği, delik / duvar / taban, serbest kenarlar, dudak, ayna, hatalar),
+  `bpy_network_check.py` (gerçek Blender, baştan sona; PNG ile matcap görüntüsü).
 
 - **0.52.0:** **Simge düzenleyicide yalın çizgi** (kullanıcı: "kalınlık hiç tasvir
   edilmesin, renklendirme de denklemden çıksın"). Katman eğrileri görünümde bevel'siz yalın

@@ -338,6 +338,9 @@ def surfaces(ui, ctx):
         with ui.row(1, 1):
             ui.button("Eğrilerini seç", lambda: ra.call("blendcad.select_patch_curves", index=i))
             ui.button("Sil", lambda: ra.call("blendcad.remove_patch", index=i), icon="CLOSE")
+        if pt.method == "NETWORK":
+            pocket_props(ui, pt)
+            return
         ui.prop(pt, "blend", "Birleşim")
         eff = p.surface_blend if pt.blend == "BODY" else pt.blend
         if eff == "TANGENT":
@@ -345,6 +348,46 @@ def surfaces(ui, ctx):
                 ui.prop(pt, "own_weight", "Kendi", style="toggle")
                 with ui.enabled(pt.own_weight):
                     ui.prop(pt, "tangent_weight", "Ağırlık")
+
+
+# ---------------------------------------------------------------- Ana yüzey (v0.53.0)
+
+def pocket_props(ui, pt):
+    """Ana yüzeyin oyuk ayarları (ağa dokunmayan kapalı eğriler = oyuk ağzı)."""
+    ui.section("Oyuk")
+    ui.prop(pt, "pocket_dir", "Doğrultu")
+    with ui.row(1, 1):
+        ui.prop(pt, "pocket_depth", "Derinlik")
+        ui.prop(pt, "pocket_flip", "Ters", style="toggle")
+    with ui.enabled(pt.pocket_depth > 0):
+        ui.prop(pt, "pocket_draft", "Eğim açısı")
+        with ui.row(1, 1):
+            ui.prop(pt, "pocket_lip", "Dudak")
+            ui.prop(pt, "pocket_floor", "Taban", style="toggle")
+
+
+def net_surf(ui, ctx):
+    pk, n = _pick_row(ui, ctx, "kenar")
+    ui.label("Kesit eğrilerini seç: iki yönde en az 2'şer (sınır da dahil); her eğri karşı "
+             "yöndekileri kesmeli. Ağa dokunmayan kapalı eğri: oyuk ağzı.", "dim")
+    with ui.row():
+        ui.button("Ana yüzey", lambda: ra.key_pick("RET", shift=True), icon="NET_SURF",
+                  primary=True, enabled=n > 0, key="Shift+Enter")
+        ui.button("Yeni gövde", lambda: ra.key_pick("RET", shift=True, ctrl=True), icon="BODY",
+                  enabled=n > 0, key="Ctrl+Shift+Enter")
+    t = _target(ctx)
+    if t is None:
+        return
+    p = t.cad
+    i = p.active_patch
+    if 0 <= i < len(p.patches) and p.patches[i].method == "NETWORK":
+        pt = p.patches[i]
+        ui.section(pt.name)
+        if pt.info:
+            ui.label(pt.info, "dim" if pt.ok else "err")
+        ui.button("Seçimi bu yüzeye ekle (oyuk ağzı / kesit)",
+                  lambda: ra.call("blendcad.network_add"), icon="PATCH_HOLE", enabled=n > 0)
+        pocket_props(ui, pt)
 
 
 # ---------------------------------------------------------------- Ayna simetrisi
@@ -1416,6 +1459,7 @@ FORMS = {
     "WIRE_MESH": ("Mesh'ten tel kafes", "WIRE_MESH", wire_mesh, 300),
     "EDGE_PICK": ("Kenar seçimi", "EDGE_PICK", edge_pick, 300),
     "PATCH": ("Kenar seçimi", "EDGE_PICK", edge_pick, 300),
+    "NET_SURF": ("Ana yüzey", "NET_SURF", net_surf, 320),
     "SPLIT_FACE": ("Yüzeyi böl", "SPLIT_FACE", split_face, 280),
     "REPAIR": ("Öneriler", "DIAG", repair_form, 360),
     "HOLE": ("Delik", "HOLE", hole_form, 340),

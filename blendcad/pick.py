@@ -5,6 +5,8 @@ Kısayollar (mod açıkken):
   Alt + sol tık    tek segmenti seç / bırak
   Enter / F        seçili kenarlardan yüzey oluştur (hedef gövdeye ekler)
   Ctrl+Enter       seçili kenarlarla YENİ bir gövde başlat
+  Shift+Enter      v0.53.0: Ana yüzey — seçili eğri ağından tek yüzey; ağa dokunmayan kapalı
+                   eğriler oyuk ağzı (Ctrl+Shift+Enter: yeni gövde)
   B                seçili kenarlara bevel ekle (ölçü panelden)
   P                seçili kenarları YOL yapıp paneldeki profili süpür (Profil Süpürme, v0.26)
   Sarı kenarlar    gövdenin boolean'la oluşan kenarları: tek tek seçilip B ile fillet'lenir
@@ -285,7 +287,7 @@ class BLENDCAD_OT_pick_edges(bpy.types.Operator):
     def _status(self, context, msg=""):
         n = len(self.selected)
         txt = (f"Kenar seçimi: {n} seçili  |  Tık: zinciri seç/bırak  |  Alt+tık: tek parça  |  "
-               f"Enter: yüzey  |  "
+               f"Enter: yüzey  |  Shift+Enter: ana yüzey (ağ)  |  "
                f"Ctrl+Enter: YENİ gövde  |  B: fillet (sarı = gövde kenarları)  |  P: profil süpür  |  "
                f"Backspace: temizle  |  Esc: çık")
         if msg:
@@ -594,6 +596,21 @@ class BLENDCAD_OT_pick_edges(bpy.types.Operator):
             from .ui import add_sweep
             ok, msg = add_sweep(context, self._refs())
             self._after_action(context, ok, msg, "BlendCAD: Profil Süpürme")
+            return {"RUNNING_MODAL"}
+
+        if event.type in {"RET", "NUMPAD_ENTER", "F"} and getattr(event, "shift", False) and press and \
+                self.selected and not event.alt:
+            # v0.53.0: Ana yüzey — seçili eğri ağından tek yüzey (+ ağa dokunmayan kapalı
+            # eğriler oyuk ağzı)
+            self._ensure_scene(context)
+            refs = [r for r in self._refs() if not is_body_ref(r)]
+            if not refs:
+                self._status(context, "Ana yüzey için tel kafes eğrileri seç")
+                return {"RUNNING_MODAL"}
+            from .ui import apply_surface
+            ok, msg = apply_surface(context, "segs", refs, new_body=event.ctrl,
+                                    method="NETWORK")
+            self._after_action(context, ok, msg, "BlendCAD: Ana yüzey")
             return {"RUNNING_MODAL"}
 
         if (event.type in {"RET", "NUMPAD_ENTER"} or

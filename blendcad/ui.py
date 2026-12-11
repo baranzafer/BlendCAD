@@ -83,10 +83,12 @@ class BLENDCAD_OT_diag(bpy.types.Operator):
 
 # ================================================================ model
 
-def _add_patch(cad_ob, kind, items):
+def _add_patch(cad_ob, kind, items, method="AUTO"):
     props = cad_ob.cad
     p = props.patches.add()
-    p.name = f"Yüzey {len(props.patches)}"
+    p.name = f"{'Ana yüzey' if method == 'NETWORK' else 'Yüzey'} {len(props.patches)}"
+    if method != "AUTO":
+        p.method = method
     if kind == "segs":
         for ob, si, i in items:
             r = p.segs.add()
@@ -98,11 +100,11 @@ def _add_patch(cad_ob, kind, items):
     return p
 
 
-def apply_surface(context, kind, items, new_body=False, offer_repair=True):
+def apply_surface(context, kind, items, new_body=False, offer_repair=True, method="AUTO"):
     """Hedef varsa yüzey ekler, yoksa (veya new_body ise) yeni CAD objesi oluşturur.
     (başarılı mı, mesaj). v0.31.0: olmazsa sebebi bulup onarım önerir (repair.offer)."""
     def fail(msg, tol):
-        if offer_repair and kind == "segs":
+        if offer_repair and kind == "segs" and method != "NETWORK":
             try:
                 from . import repair
                 msg += repair.offer(context, list(items), new_body, msg, tol)
@@ -116,7 +118,7 @@ def apply_surface(context, kind, items, new_body=False, offer_repair=True):
         context.collection.objects.link(ob)
         ob.cad.is_cad = True
         core.forget_cache(ob.name)   # aynı adlı eski bir gövdenin önbelleği karışmasın
-        _add_patch(ob, kind, items)
+        _add_patch(ob, kind, items, method)
         if not core.rebuild(ob):
             # v0.46.2: hesap bekleme sınırını aştı (arka planda sürüyor) ya da sırada: gövde
             # silinmez, sonuç gelince yazılır. Önceden silindiği için yüzey hiç görünmüyordu.
@@ -138,13 +140,13 @@ def apply_surface(context, kind, items, new_body=False, offer_repair=True):
         return True, f"Yeni gövde '{ob.name}' oluşturuldu ve hedef yapıldı"
 
     added = 0
-    if kind == "segs":
+    if kind == "segs" and method != "NETWORK":
         pool = [r for p in target.cad.patches for r in core.patch_refs(p)]
         try:
             items, added = core.complete_loop(items, pool, target.cad.join_tol)
         except core.CadError as e:
             return fail(str(e), target.cad.join_tol)
-    patch = _add_patch(target, kind, items)
+    patch = _add_patch(target, kind, items, method)
     core.rebuild(target)
     if not patch.ok:
         msg = patch.info
@@ -819,6 +821,44 @@ class BLENDCAD_Preferences(bpy.types.AddonPreferences):
             layout.label(text=f"Son hata: {kernel.last_error()[:200]}")
 
 
+class BLENDCAD_OT_network_add(bpy.types.Operator):
+    """v0.53.0: kenar seçimini etkin Ana yüzeye ekler (ör. yeni oyuk ağzı ya da ek kesit)."""
+    bl_idname = "blendcad.network_add"
+    bl_label = "Seçimi ana yüzeye ekle"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        from . import pick
+        pk = pick._STATE.get("active")
+        t = get_target(context)
+        if pk is None or not pk.selected:
+            self.report({"WARNING"}, "Önce kenar seç (oyuk ağzı ya da ek kesit)")
+            return {"CANCELLED"}
+        if t is None or not (0 <= t.cad.active_patch < len(t.cad.patches)):
+            self.report({"WARNING"}, "Hedef gövdede etkin yüzey yok")
+            return {"CANCELLED"}
+        patch = t.cad.patches[t.cad.active_patch]
+        if patch.method != "NETWORK" or len(patch.curves):
+            self.report({"WARNING"}, "Etkin yüzey kenar seçimiyle kurulmuş bir Ana yüzey değil")
+            return {"CANCELLED"}
+        have = {(r.obj.name if r.obj else None, r.spline, r.seg) for r in patch.segs}
+        n = 0
+        for ref in pk._refs():
+            if not (isinstance(ref, tuple) and len(ref) == 3) or ref[0] == "BODY":
+                continue
+            ob, si, i = ref
+            if (ob.name, si, i) in have:
+                continue
+            r = patch.segs.add()
+            r.obj, r.spline, r.seg = ob, si, i
+            n += 1
+        core.rebuild(t)
+        pk.selected.clear()
+        self.report({"INFO"} if patch.ok else {"ERROR"},
+                    f"{patch.name}: {n} kenar eklendi · {patch.info}")
+        return {"FINISHED"}
+
+
 classes = (
     BLENDCAD_OT_install_kernel,
     BLENDCAD_OT_check_kernel,
@@ -837,6 +877,7 @@ classes = (
     BLENDCAD_OT_diagnose_feature,
     BLENDCAD_OT_export_step,
     BLENDCAD_OT_rebuild,
+    BLENDCAD_OT_network_add,
     BLENDCAD_OT_surf_method,
     BLENDCAD_MT_surf_method,
     BLENDCAD_Preferences,

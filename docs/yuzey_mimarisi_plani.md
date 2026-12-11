@@ -1,6 +1,8 @@
 # BlendCAD yüzey mimarisi planı: "Ana Yüzey" ve "Oyuk"
 
-Bu bir tasarım planı; kod henüz yazılmadı. Örnek olarak Civic ön tamponunun hava kanalını kullanıyor.
+Örnek olarak Civic ön tamponunun hava kanalını kullanıyor.
+
+**Durum (v0.53.0):** Ana Yüzey, Kırp ve Oyuk (duvar, taban, G1 dudak) eklentide. Sırada: G2 geçiş yüzeyi (v0.56) ve işlem listesinin otomatik yeniden hesabı (v0.57). Gordon çatkısı OCC uydurması yerine kendi kübik B-spline uydurmamızla kuruldu (bkz. DEVELOPMENT.md 0.53.0).
 
 ## 0. Önceki önerimde bir düzeltme
 

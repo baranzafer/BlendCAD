@@ -4705,3 +4705,16 @@ def apply_extrude(shape, picks, p, tol, mirrors=None, smooth=True, preview=False
     except Exception:
         pass
     return shape2, ok, f"{len(faces)} yüz · {word} · " + info, tools
+
+
+# ---------------------------------------------------------------- v0.53.0: Ana Yüzey / Oyuk
+
+def network_faces(segs, opts, preview, tol):
+    """Eğri ağından tek yüzey (+ oyuk duvarları). (yüzler, açıklama, dudaklar)."""
+    from . import netsurf
+    return netsurf.network_faces(segs, opts, preview, tol)
+
+
+def apply_lips(shape, lips, mirrors, tol):
+    from . import netsurf
+    return netsurf.apply_lips(shape, lips, mirrors, tol, fillet_edges)
